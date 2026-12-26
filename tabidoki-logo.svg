@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0ea5e9" />
+      <stop offset="100%" stop-color="#0369a1" />
+    </linearGradient>
+    <linearGradient id="planeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#e0f2fe" />
+    </linearGradient>
+  </defs>
+
+  <!-- 角丸の背景（アプリアイコン風） -->
+  <rect width="512" height="512" rx="112" fill="url(#bgGrad)" />
+
+  <!-- さりげない航跡の点線カーブ（旅のワクワク感） -->
+  <path d="M 96 368 Q 220 390 368 180" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="10" stroke-linecap="round" stroke-dasharray="14 18" />
+
+  <!-- T のフォルム -->
+  <rect x="92" y="138" width="164" height="44" rx="22" fill="#ffffff" />
+  <rect x="152" y="138" width="44" height="236" rx="22" fill="#ffffff" />
+
+  <!-- D のフォルム（Tに寄り添うモダンなD） -->
+  <path d="M 248 138 H 316 C 392 138 432 188 432 256 C 432 324 392 374 316 374 H 248 C 236 374 226 364 226 352 V 160 C 226 148 236 138 248 138 Z M 270 182 V 330 H 316 C 362 330 388 300 388 256 C 388 212 362 182 316 182 H 270 Z" fill="#ffffff" fill-rule="evenodd" />
+
+  <!-- 右上に飛び立つ紙飛行機（旅行モチーフ） -->
+  <g transform="translate(362, 102) rotate(-18)">
+    <path d="M 0 38 L 78 0 L 42 74 L 30 46 Z" fill="url(#planeGrad)" stroke="#0369a1" stroke-width="4" stroke-linejoin="round" />
+    <path d="M 78 0 L 30 46 L 42 74 Z" fill="#bae6fd" stroke="#0369a1" stroke-width="3" stroke-linejoin="round" />
+  </g>
+</svg>

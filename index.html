@@ -3,13 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>ふたり旅プランナー</title>
-  <!-- PWA マニフェスト -->
+  <title>TabiDoki</title>
+  <!-- PWA マニフェスト & アイコン -->
   <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="tabidoki-logo.svg">
+  <link rel="apple-touch-icon" href="tabidoki-logo.svg">
   <meta name="theme-color" content="#0284c7">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="ふたり旅">
+  <meta name="apple-mobile-web-app-title" content="TabiDoki">
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts: Inter & Noto Sans JP -->
@@ -117,9 +119,7 @@
     <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 py-3 flex items-center justify-between">
       <div class="min-w-0 flex-1 pr-2">
         <div class="flex items-center gap-1.5">
-          <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-brand-100 text-brand-600 text-xs">
-            <i class="fa-solid fa-plane-departure"></i>
-          </span>
+          <img src="tabidoki-logo.svg" alt="TabiDoki" class="w-6 h-6 rounded-md shrink-0 shadow-sm">
           <h1 id="header-trip-title" class="text-base sm:text-lg font-bold text-slate-900 truncate">同期中...</h1>
         </div>
         <div class="flex items-center gap-2 mt-0.5">
@@ -279,7 +279,6 @@
       getFirestore, doc, setDoc, getDoc, onSnapshot, collection, getDocs, query, where
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-    // Firebase 初期化（ご提供いただいた設定）
     const firebaseConfig = {
       apiKey: "AIzaSyBYpXOIIkbrEqsNd1HEfoBNvgKwdbjwdHE",
       authDomain: "travel-planner-c83cd.firebaseapp.com",
@@ -293,7 +292,6 @@
     const auth = getAuth(firebaseApp);
     const firestoreDb = getFirestore(firebaseApp);
 
-    // 端末ごとの保存旅行リスト（IDと最後に開いた旅行IDのみ端末側に記憶）
     const LOCAL_META_KEY = 'couple_trip_planner_meta_v2';
 
     const CATEGORIES = {
@@ -336,9 +334,6 @@
     let sortableInstance = null;
     let memoSaveTimer = null;
 
-    // -------------------------------------------------------------------------
-    // ユーティリティ
-    // -------------------------------------------------------------------------
     function setSyncBadge(status, text) {
       const el = document.getElementById('sync-badge');
       if (!el) return;
@@ -354,10 +349,7 @@
       }
     }
 
-    function saveMeta() {
-      localStorage.setItem(LOCAL_META_KEY, JSON.stringify(meta));
-    }
-
+    function saveMeta() { localStorage.setItem(LOCAL_META_KEY, JSON.stringify(meta)); }
     function loadMeta() {
       try {
         const raw = localStorage.getItem(LOCAL_META_KEY);
@@ -368,35 +360,24 @@
       } catch (e) {}
     }
 
-    function generateId(prefix = 'id') {
-      return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    }
-
+    function generateId(prefix = 'id') { return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`; }
     function generateAccessCode(length = 8) {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
       const array = new Uint32Array(length);
       crypto.getRandomValues(array);
       return Array.from(array, n => chars[n % chars.length]).join('');
     }
-
     function escapeHtml(str) {
       if (str === null || str === undefined) return '';
-      return String(str)
-        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
-
-    function formatYen(amount) {
-      return '¥' + Number(amount || 0).toLocaleString('ja-JP');
-    }
-
+    function formatYen(amount) { return '¥' + Number(amount || 0).toLocaleString('ja-JP'); }
     function getDaysCount(trip) {
       if (!trip || !trip.startDate || !trip.endDate) return 1;
       const s = new Date(trip.startDate + 'T00:00:00');
       const e = new Date(trip.endDate + 'T00:00:00');
       return Math.max(1, Math.round((e - s) / 86400000) + 1);
     }
-
     function formatDayDate(trip, dayIndex) {
       if (!trip || !trip.startDate) return '';
       const d = new Date(trip.startDate + 'T00:00:00');
@@ -404,13 +385,11 @@
       const weeks = ['日', '月', '火', '水', '木', '金', '土'];
       return `${d.getMonth() + 1}/${d.getDate()}(${weeks[d.getDay()]})`;
     }
-
     function addMinutesToTime(timeStr, mins) {
       const [h, m] = (timeStr || '09:00').split(':').map(Number);
       const total = h * 60 + m + Number(mins || 0);
       return `${String(Math.floor(total / 60) % 24).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
     }
-
     function showToast(message) {
       const el = document.getElementById('toast');
       el.textContent = message;
@@ -418,26 +397,14 @@
       clearTimeout(el._timer);
       el._timer = setTimeout(() => el.classList.add('hidden'), 2400);
     }
-
     function copyToClipboard(text) {
       const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      try {
-        document.execCommand('copy');
-        showToast(`コピーしました: ${text}`);
-      } catch (e) {
-        showToast('コピーに失敗しました');
-      }
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); showToast(`コピーしました: ${text}`); } catch (e) { showToast('コピーに失敗しました'); }
       document.body.removeChild(ta);
     }
 
-    // -------------------------------------------------------------------------
-    // Firestore 同期ロジック（1旅行 = 1ドキュメントで高速リアルタイム同期）
-    // -------------------------------------------------------------------------
     async function saveActiveTripToCloud() {
       const trip = getActiveTrip();
       if (!trip) return;
@@ -445,13 +412,11 @@
       try {
         trip.updatedAt = new Date().toISOString();
         const payload = {
-          trip,
-          accessCode: trip.accessCode,
+          trip, accessCode: trip.accessCode,
           spots: db.spots.filter(s => s.tripId === trip.id),
           schedules: db.schedules.filter(s => s.tripId === trip.id),
           budgets: db.budgets.filter(b => b.tripId === trip.id),
-          memo: getTripMemo(trip.id),
-          updatedAt: trip.updatedAt,
+          memo: getTripMemo(trip.id), updatedAt: trip.updatedAt,
         };
         await setDoc(doc(firestoreDb, 'trips', trip.id), payload);
         setSyncBadge('ok', '同期済');
@@ -463,10 +428,7 @@
     }
 
     function subscribeToTrip(tripId) {
-      if (unsubscribeTrip) {
-        unsubscribeTrip();
-        unsubscribeTrip = null;
-      }
+      if (unsubscribeTrip) { unsubscribeTrip(); unsubscribeTrip = null; }
       setSyncBadge('saving', '接続中');
       const ref = doc(firestoreDb, 'trips', tripId);
       unsubscribeTrip = onSnapshot(ref, (snap) => {
@@ -480,12 +442,10 @@
         db.budgets = [...db.budgets.filter(x => x.tripId !== t.id), ...(data.budgets || [])];
         const memo = data.memo || { tripId: t.id, content: '', waricaUrl: '', updatedAt: new Date().toISOString() };
         db.memos = [...db.memos.filter(x => x.tripId !== t.id), memo];
-
         db.activeTripId = t.id;
         meta.activeTripId = t.id;
         if (!meta.savedTripIds.includes(t.id)) meta.savedTripIds.unshift(t.id);
         saveMeta();
-
         setSyncBadge('ok', '同期済');
         renderHeader();
         const activeEl = document.activeElement;
@@ -507,10 +467,7 @@
         if (db.trips.some(t => t.id === id)) continue;
         try {
           const snap = await getDoc(doc(firestoreDb, 'trips', id));
-          if (snap.exists()) {
-            const data = snap.data();
-            db.trips.push(data.trip);
-          }
+          if (snap.exists()) db.trips.push(snap.data().trip);
         } catch (e) {}
       }
     }
@@ -519,14 +476,10 @@
       const now = new Date().toISOString();
       const tripId = generateId('trip');
       const trip = {
-        id: tripId,
-        accessCode: generateAccessCode(8),
+        id: tripId, accessCode: generateAccessCode(8),
         title: '京都・嵐山 ゆっくり夫婦旅',
-        startDate: '2026-12-27',
-        endDate: '2026-12-28',
-        travelersCount: 2,
-        createdAt: now,
-        updatedAt: now,
+        startDate: '2026-12-27', endDate: '2026-12-28',
+        travelersCount: 2, createdAt: now, updatedAt: now,
       };
       return {
         trip,
@@ -543,37 +496,22 @@
           { id: 'bud_1', tripId, category: 'transport', title: '新幹線往復（2名分）', amount: 56000, note: '東京〜京都' },
           { id: 'bud_2', tripId, category: 'hotel', title: 'ホテル1泊（朝食付）', amount: 34000, note: '' },
         ],
-        memo: {
-          tripId,
-          content: '【持ち物チェック】\n・歩きやすいスニーカー\n・モバイルバッテリー\n・折りたたみ傘',
-          waricaUrl: '',
-          updatedAt: now,
-        }
+        memo: { tripId, content: '【持ち物チェック】\n・歩きやすいスニーカー\n・モバイルバッテリー\n・折りたたみ傘', waricaUrl: '', updatedAt: now }
       };
     }
 
-    function getActiveTrip() {
-      return db.trips.find(t => t.id === db.activeTripId) || db.trips[0];
-    }
+    function getActiveTrip() { return db.trips.find(t => t.id === db.activeTripId) || db.trips[0]; }
     function getTripSpots(tripId) { return db.spots.filter(s => s.tripId === tripId); }
     function getTripSchedules(tripId, dayIndex = null) {
-      return db.schedules
-        .filter(s => s.tripId === tripId && (dayIndex === null || s.dayIndex === dayIndex))
-        .sort((a, b) => a.sortOrder - b.sortOrder);
+      return db.schedules.filter(s => s.tripId === tripId && (dayIndex === null || s.dayIndex === dayIndex)).sort((a, b) => a.sortOrder - b.sortOrder);
     }
     function getTripBudgets(tripId) { return db.budgets.filter(b => b.tripId === tripId); }
     function getTripMemo(tripId) {
       let memo = db.memos.find(m => m.tripId === tripId);
-      if (!memo) {
-        memo = { tripId, content: '', waricaUrl: '', updatedAt: new Date().toISOString() };
-        db.memos.push(memo);
-      }
+      if (!memo) { memo = { tripId, content: '', waricaUrl: '', updatedAt: new Date().toISOString() }; db.memos.push(memo); }
       return memo;
     }
 
-    // -------------------------------------------------------------------------
-    // 画面切替・レンダリング
-    // -------------------------------------------------------------------------
     function switchTab(tabName) {
       currentTab = tabName;
       document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
@@ -585,10 +523,7 @@
       });
       if (tabName === 'schedule') renderSchedule();
       if (tabName === 'spots') renderSpots();
-      if (tabName === 'map') {
-        initOrUpdateMap();
-        setTimeout(() => { if (leafletMap) leafletMap.invalidateSize(); }, 150);
-      }
+      if (tabName === 'map') { initOrUpdateMap(); setTimeout(() => { if (leafletMap) leafletMap.invalidateSize(); }, 150); }
       if (tabName === 'budget') renderBudget();
     }
 
@@ -597,13 +532,9 @@
       if (!trip) return;
       document.getElementById('header-trip-title').textContent = trip.title;
       const days = getDaysCount(trip);
-      document.getElementById('header-trip-meta').textContent =
-        `${trip.startDate}〜${trip.endDate}（${days}日） / コード:${trip.accessCode}`;
+      document.getElementById('header-trip-meta').textContent = `${trip.startDate}〜${trip.endDate}（${days}日） / コード:${trip.accessCode}`;
     }
 
-    // -------------------------------------------------------------------------
-    // 1. 行程（タイムスケジュール）
-    // -------------------------------------------------------------------------
     function renderSchedule() {
       const trip = getActiveTrip();
       if (!trip) return;
@@ -612,18 +543,10 @@
 
       const tabsEl = document.getElementById('day-tabs');
       const isOverview = currentDayIndex === -1;
-      let tabsHtml = `
-        <button onclick="selectDay(-1)" class="shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold transition border ${isOverview ? 'bg-slate-800 text-white border-slate-800 shadow-sm' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'}">
-          <i class="fa-solid fa-table-columns mr-1"></i>全体
-        </button>
-      `;
+      let tabsHtml = `<button onclick="selectDay(-1)" class="shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold transition border ${isOverview ? 'bg-slate-800 text-white border-slate-800 shadow-sm' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'}"><i class="fa-solid fa-table-columns mr-1"></i>全体</button>`;
       for (let i = 0; i < daysCount; i++) {
         const active = i === currentDayIndex;
-        tabsHtml += `
-          <button onclick="selectDay(${i})" class="shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold transition border ${active ? 'bg-brand-600 text-white border-brand-600 shadow-sm' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'}">
-            Day ${i + 1} <span class="font-normal opacity-90 ml-0.5">${formatDayDate(trip, i)}</span>
-          </button>
-        `;
+        tabsHtml += `<button onclick="selectDay(${i})" class="shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold transition border ${active ? 'bg-brand-600 text-white border-brand-600 shadow-sm' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'}">Day ${i + 1} <span class="font-normal opacity-90 ml-0.5">${formatDayDate(trip, i)}</span></button>`;
       }
       tabsEl.innerHTML = tabsHtml;
 
@@ -642,25 +565,9 @@
                 const spot = item.spotId ? db.spots.find(s => s.id === item.spotId) : null;
                 const title = item.itemType === 'custom' ? (item.customTitle || '自由枠') : (spot ? spot.name : 'スポット');
                 const endTime = addMinutesToTime(item.startTime, item.durationMinutes);
-                return `
-                  <div onclick="openScheduleDetailModal('${item.id}')" class="flex items-center gap-2.5 py-2 px-2.5 rounded-xl bg-slate-50 hover:bg-brand-50 cursor-pointer transition border border-slate-100">
-                    <span class="text-[11px] font-bold text-slate-600 w-20 shrink-0">${escapeHtml(item.startTime)}-${endTime}</span>
-                    <span class="text-xs font-bold text-slate-800 truncate flex-1">${escapeHtml(title)}</span>
-                    <span class="text-[10px] text-slate-400 shrink-0"><i class="fa-solid fa-pen"></i></span>
-                  </div>`;
+                return `<div onclick="openScheduleDetailModal('${item.id}')" class="flex items-center gap-2.5 py-2 px-2.5 rounded-xl bg-slate-50 hover:bg-brand-50 cursor-pointer transition border border-slate-100"><span class="text-[11px] font-bold text-slate-600 w-20 shrink-0">${escapeHtml(item.startTime)}-${endTime}</span><span class="text-xs font-bold text-slate-800 truncate flex-1">${escapeHtml(title)}</span><span class="text-[10px] text-slate-400 shrink-0"><i class="fa-solid fa-pen"></i></span></div>`;
               }).join('');
-          overviewHtml += `
-            <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm">
-              <div class="flex items-center justify-between mb-2.5">
-                <button onclick="selectDay(${i})" class="flex items-center gap-2 hover:opacity-80 transition">
-                  <span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${color}"></span>
-                  <span class="font-bold text-sm text-slate-900">Day ${i + 1}</span>
-                  <span class="text-xs text-slate-500">${formatDayDate(trip, i)}</span>
-                </button>
-                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${dayItems.length === 0 ? 'bg-emerald-50 text-emerald-700' : dayItems.length >= 5 ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-600'}">${dayItems.length}件</span>
-              </div>
-              <div class="space-y-1.5">${itemsHtml}</div>
-            </div>`;
+          overviewHtml += `<div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm"><div class="flex items-center justify-between mb-2.5"><button onclick="selectDay(${i})" class="flex items-center gap-2 hover:opacity-80 transition"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${color}"></span><span class="font-bold text-sm text-slate-900">Day ${i + 1}</span><span class="text-xs text-slate-500">${formatDayDate(trip, i)}</span></button><span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${dayItems.length === 0 ? 'bg-emerald-50 text-emerald-700' : dayItems.length >= 5 ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-600'}">${dayItems.length}件</span></div><div class="space-y-1.5">${itemsHtml}</div></div>`;
         }
         listEl.innerHTML = overviewHtml;
         return;
@@ -669,12 +576,7 @@
       const items = getTripSchedules(trip.id, currentDayIndex);
       document.getElementById('schedule-count-label').textContent = `${items.length}件の予定`;
       if (items.length === 0) {
-        listEl.innerHTML = `
-          <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center">
-            <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3 text-xl"><i class="fa-regular fa-calendar-plus"></i></div>
-            <p class="text-sm font-bold text-slate-700">この日の予定はまだありません</p>
-            <p class="text-xs text-slate-500 mt-1">右下の「＋ 予定を追加」からスポットや自由枠を追加しましょう。</p>
-          </div>`;
+        listEl.innerHTML = `<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center"><div class="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3 text-xl"><i class="fa-regular fa-calendar-plus"></i></div><p class="text-sm font-bold text-slate-700">この日の予定はまだありません</p><p class="text-xs text-slate-500 mt-1">右下の「＋ 予定を追加」からスポットや自由枠を追加しましょう。</p></div>`;
         return;
       }
 
@@ -682,71 +584,25 @@
         const endTime = addMinutesToTime(item.startTime, item.durationMinutes);
         const hasRes = item.reservation && (item.reservation.confirmationNumber || item.reservation.url || item.reservation.note);
         if (item.itemType === 'custom') {
-          return `
-            <div data-id="${item.id}" class="bg-white rounded-2xl border border-dashed border-slate-300 p-3 flex items-center gap-3 shadow-sm cursor-pointer hover:border-brand-400 transition" onclick="openScheduleDetailModal('${item.id}')">
-              <div class="drag-handle px-1 py-2 text-slate-300 hover:text-slate-500 cursor-grab active:cursor-grabbing" onclick="event.stopPropagation()"><i class="fa-solid fa-grip-vertical"></i></div>
-              <div class="w-14 shrink-0 text-center">
-                <div class="text-sm font-bold text-slate-700 leading-tight">${escapeHtml(item.startTime)}</div>
-                <div class="text-[10px] text-slate-400">${endTime}</div>
-              </div>
-              <div class="flex-1 min-w-0">
-                <div class="flex items-center gap-1.5">
-                  <span class="inline-flex items-center justify-center w-5 h-5 rounded-md bg-slate-100 text-slate-600 text-[10px]"><i class="fa-solid fa-route"></i></span>
-                  <h3 class="text-sm font-bold text-slate-700 truncate">${escapeHtml(item.customTitle || '自由枠')}</h3>
-                </div>
-                <p class="text-[11px] text-slate-400 mt-0.5">${item.durationMinutes}分 ${hasRes ? '・予約メモあり' : ''}</p>
-              </div>
-              <div class="flex flex-col gap-1" onclick="event.stopPropagation()">
-                <button onclick="moveScheduleItem('${item.id}', -1)" ${idx === 0 ? 'disabled' : ''} class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-30 text-slate-600 text-xs"><i class="fa-solid fa-chevron-up"></i></button>
-                <button onclick="moveScheduleItem('${item.id}', 1)" ${idx === items.length - 1 ? 'disabled' : ''} class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-30 text-slate-600 text-xs"><i class="fa-solid fa-chevron-down"></i></button>
-              </div>
-            </div>`;
+          return `<div data-id="${item.id}" class="bg-white rounded-2xl border border-dashed border-slate-300 p-3 flex items-center gap-3 shadow-sm cursor-pointer hover:border-brand-400 transition" onclick="openScheduleDetailModal('${item.id}')"><div class="drag-handle px-1 py-2 text-slate-300 hover:text-slate-500 cursor-grab active:cursor-grabbing" onclick="event.stopPropagation()"><i class="fa-solid fa-grip-vertical"></i></div><div class="w-14 shrink-0 text-center"><div class="text-sm font-bold text-slate-700 leading-tight">${escapeHtml(item.startTime)}</div><div class="text-[10px] text-slate-400">${endTime}</div></div><div class="flex-1 min-w-0"><div class="flex items-center gap-1.5"><span class="inline-flex items-center justify-center w-5 h-5 rounded-md bg-slate-100 text-slate-600 text-[10px]"><i class="fa-solid fa-route"></i></span><h3 class="text-sm font-bold text-slate-700 truncate">${escapeHtml(item.customTitle || '自由枠')}</h3></div><p class="text-[11px] text-slate-400 mt-0.5">${item.durationMinutes}分 ${hasRes ? '・予約メモあり' : ''}</p></div><div class="flex flex-col gap-1" onclick="event.stopPropagation()"><button onclick="moveScheduleItem('${item.id}', -1)" ${idx === 0 ? 'disabled' : ''} class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-30 text-slate-600 text-xs"><i class="fa-solid fa-chevron-up"></i></button><button onclick="moveScheduleItem('${item.id}', 1)" ${idx === items.length - 1 ? 'disabled' : ''} class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-30 text-slate-600 text-xs"><i class="fa-solid fa-chevron-down"></i></button></div></div>`;
         }
         const spot = db.spots.find(s => s.id === item.spotId);
         const cat = CATEGORIES[spot?.category || 'other'];
-        return `
-          <div data-id="${item.id}" class="bg-white rounded-2xl border border-slate-200 p-3.5 flex items-center gap-3 shadow-sm cursor-pointer hover:border-brand-400 transition" onclick="openScheduleDetailModal('${item.id}')">
-            <div class="drag-handle px-1 py-2 text-slate-300 hover:text-slate-500 cursor-grab active:cursor-grabbing" onclick="event.stopPropagation()"><i class="fa-solid fa-grip-vertical"></i></div>
-            <div class="w-14 shrink-0 text-center border-r border-slate-100 pr-2">
-              <div class="text-sm font-bold text-slate-900 leading-tight">${escapeHtml(item.startTime)}</div>
-              <div class="text-[10px] text-slate-400 mt-0.5">${endTime}</div>
-            </div>
-            <div class="flex-1 min-w-0">
-              <div class="flex items-center gap-1.5 flex-wrap mb-1">
-                <span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${cat.color}"><i class="fa-solid ${cat.icon}"></i>${cat.label}</span>
-                ${hasRes ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700"><i class="fa-solid fa-check-circle"></i>予約済</span>` : ''}
-              </div>
-              <h3 class="text-sm sm:text-base font-bold text-slate-900 truncate">${escapeHtml(spot ? spot.name : '（削除されたスポット）')}</h3>
-              <p class="text-[11px] text-slate-500 mt-0.5 truncate">滞在 ${item.durationMinutes}分 ${spot?.address ? '・' + escapeHtml(spot.address) : ''}</p>
-            </div>
-            <div class="flex flex-col gap-1" onclick="event.stopPropagation()">
-              <button onclick="moveScheduleItem('${item.id}', -1)" ${idx === 0 ? 'disabled' : ''} class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-30 text-slate-600 text-xs"><i class="fa-solid fa-chevron-up"></i></button>
-              <button onclick="moveScheduleItem('${item.id}', 1)" ${idx === items.length - 1 ? 'disabled' : ''} class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-30 text-slate-600 text-xs"><i class="fa-solid fa-chevron-down"></i></button>
-            </div>
-          </div>`;
+        return `<div data-id="${item.id}" class="bg-white rounded-2xl border border-slate-200 p-3.5 flex items-center gap-3 shadow-sm cursor-pointer hover:border-brand-400 transition" onclick="openScheduleDetailModal('${item.id}')"><div class="drag-handle px-1 py-2 text-slate-300 hover:text-slate-500 cursor-grab active:cursor-grabbing" onclick="event.stopPropagation()"><i class="fa-solid fa-grip-vertical"></i></div><div class="w-14 shrink-0 text-center border-r border-slate-100 pr-2"><div class="text-sm font-bold text-slate-900 leading-tight">${escapeHtml(item.startTime)}</div><div class="text-[10px] text-slate-400 mt-0.5">${endTime}</div></div><div class="flex-1 min-w-0"><div class="flex items-center gap-1.5 flex-wrap mb-1"><span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${cat.color}"><i class="fa-solid ${cat.icon}"></i>${cat.label}</span>${hasRes ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700"><i class="fa-solid fa-check-circle"></i>予約済</span>` : ''}</div><h3 class="text-sm sm:text-base font-bold text-slate-900 truncate">${escapeHtml(spot ? spot.name : '（削除されたスポット）')}</h3><p class="text-[11px] text-slate-500 mt-0.5 truncate">滞在 ${item.durationMinutes}分 ${spot?.address ? '・' + escapeHtml(spot.address) : ''}</p></div><div class="flex flex-col gap-1" onclick="event.stopPropagation()"><button onclick="moveScheduleItem('${item.id}', -1)" ${idx === 0 ? 'disabled' : ''} class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-30 text-slate-600 text-xs"><i class="fa-solid fa-chevron-up"></i></button><button onclick="moveScheduleItem('${item.id}', 1)" ${idx === items.length - 1 ? 'disabled' : ''} class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-30 text-slate-600 text-xs"><i class="fa-solid fa-chevron-down"></i></button></div></div>`;
       }).join('');
 
       if (sortableInstance) sortableInstance.destroy();
       sortableInstance = new Sortable(listEl, {
-        handle: '.drag-handle',
-        animation: 180,
-        ghostClass: 'sortable-ghost',
-        dragClass: 'sortable-drag',
+        handle: '.drag-handle', animation: 180, ghostClass: 'sortable-ghost', dragClass: 'sortable-drag',
         onEnd: function () {
           const ids = Array.from(listEl.children).map(el => el.dataset.id).filter(Boolean);
-          ids.forEach((id, index) => {
-            const target = db.schedules.find(s => s.id === id);
-            if (target) target.sortOrder = index;
-          });
-          saveActiveTripToCloud();
-          renderSchedule();
-          showToast('順番を更新しました');
+          ids.forEach((id, index) => { const target = db.schedules.find(s => s.id === id); if (target) target.sortOrder = index; });
+          saveActiveTripToCloud(); renderSchedule(); showToast('順番を更新しました');
         }
       });
     }
 
     function selectDay(idx) { currentDayIndex = idx; renderSchedule(); }
-
     function moveScheduleItem(id, dir) {
       const trip = getActiveTrip();
       const items = getTripSchedules(trip.id, currentDayIndex);
@@ -756,58 +612,32 @@
       const temp = items[idx].sortOrder;
       items[idx].sortOrder = items[targetIdx].sortOrder;
       items[targetIdx].sortOrder = temp;
-      saveActiveTripToCloud();
-      renderSchedule();
+      saveActiveTripToCloud(); renderSchedule();
     }
 
-    // -------------------------------------------------------------------------
-    // 2. 場所リスト
-    // -------------------------------------------------------------------------
     function renderSpots() {
       const trip = getActiveTrip();
       if (!trip) return;
       const filterEl = document.getElementById('spot-category-filters');
       const allBtn = `<button onclick="setSpotCategory('all')" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border transition ${currentSpotCategory === 'all' ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-600 border-slate-200'}">すべて</button>`;
-      filterEl.innerHTML = allBtn + Object.entries(CATEGORIES).map(([key, val]) => `
-        <button onclick="setSpotCategory('${key}')" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border transition flex items-center gap-1 ${currentSpotCategory === key ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-600 border-slate-200'}"><i class="fa-solid ${val.icon}"></i>${val.label}</button>
-      `).join('');
-
+      filterEl.innerHTML = allBtn + Object.entries(CATEGORIES).map(([key, val]) => `<button onclick="setSpotCategory('${key}')" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border transition flex items-center gap-1 ${currentSpotCategory === key ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-600 border-slate-200'}"><i class="fa-solid ${val.icon}"></i>${val.label}</button>`).join('');
       const q = (document.getElementById('spot-filter-input').value || '').toLowerCase();
       let spots = getTripSpots(trip.id);
       if (currentSpotCategory !== 'all') spots = spots.filter(s => s.category === currentSpotCategory);
       if (q) spots = spots.filter(s => (s.name + ' ' + s.address + ' ' + s.memo).toLowerCase().includes(q));
-
       const listEl = document.getElementById('spots-list');
       if (spots.length === 0) {
         listEl.innerHTML = `<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center"><p class="text-sm font-bold text-slate-700">スポットがありません</p><p class="text-xs text-slate-500 mt-1">右上の「場所登録」ボタンから検索して追加してください。</p></div>`;
         return;
       }
-
       listEl.innerHTML = spots.map(spot => {
         const cat = CATEGORIES[spot.category] || CATEGORIES.other;
         const mapUrl = spot.googleMapsUrl || `https://www.google.com/maps/search/?api=1&query=${spot.lat},${spot.lng}`;
-        return `
-          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-            <div class="flex items-start justify-between gap-2">
-              <div class="min-w-0 flex-1">
-                <span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${cat.color} mb-1.5"><i class="fa-solid ${cat.icon}"></i>${cat.label}</span>
-                <h3 class="font-bold text-slate-900 text-base">${escapeHtml(spot.name)}</h3>
-                ${spot.address ? `<p class="text-xs text-slate-500 mt-0.5"><i class="fa-solid fa-location-dot mr-1 text-slate-400"></i>${escapeHtml(spot.address)}</p>` : ''}
-              </div>
-              <button onclick="openSpotFormModal('${spot.id}')" class="p-2 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100" title="編集"><i class="fa-solid fa-pen"></i></button>
-            </div>
-            ${spot.memo ? `<p class="text-xs text-slate-600 bg-slate-50 rounded-xl p-2.5 mt-2.5 leading-relaxed">${escapeHtml(spot.memo)}</p>` : ''}
-            <div class="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-slate-100">
-              <button onclick="openSelectDayForSpotModal('${spot.id}')" class="px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold transition flex items-center gap-1"><i class="fa-regular fa-calendar-plus"></i>予定に追加</button>
-              <a href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1"><i class="fa-solid fa-map-location-dot text-emerald-600"></i>Googleマップ</a>
-              ${spot.snsUrl ? `<a href="${escapeHtml(spot.snsUrl)}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-pink-50 hover:bg-pink-100 text-pink-700 text-xs font-semibold flex items-center gap-1"><i class="fa-solid fa-arrow-up-right-from-square"></i>SNSリンク</a>` : ''}
-            </div>
-          </div>`;
+        return `<div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm"><div class="flex items-start justify-between gap-2"><div class="min-w-0 flex-1"><span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${cat.color} mb-1.5"><i class="fa-solid ${cat.icon}"></i>${cat.label}</span><h3 class="font-bold text-slate-900 text-base">${escapeHtml(spot.name)}</h3>${spot.address ? `<p class="text-xs text-slate-500 mt-0.5"><i class="fa-solid fa-location-dot mr-1 text-slate-400"></i>${escapeHtml(spot.address)}</p>` : ''}</div><button onclick="openSpotFormModal('${spot.id}')" class="p-2 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100" title="編集"><i class="fa-solid fa-pen"></i></button></div>${spot.memo ? `<p class="text-xs text-slate-600 bg-slate-50 rounded-xl p-2.5 mt-2.5 leading-relaxed">${escapeHtml(spot.memo)}</p>` : ''}<div class="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-slate-100"><button onclick="openSelectDayForSpotModal('${spot.id}')" class="px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold transition flex items-center gap-1"><i class="fa-regular fa-calendar-plus"></i>予定に追加</button><a href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1"><i class="fa-solid fa-map-location-dot text-emerald-600"></i>Googleマップ</a>${spot.snsUrl ? `<a href="${escapeHtml(spot.snsUrl)}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-pink-50 hover:bg-pink-100 text-pink-700 text-xs font-semibold flex items-center gap-1"><i class="fa-solid fa-arrow-up-right-from-square"></i>SNSリンク</a>` : ''}</div></div>`;
       }).join('');
     }
 
     function setSpotCategory(cat) { currentSpotCategory = cat; renderSpots(); }
-
     function openSelectDayForSpotModal(spotId) {
       const trip = getActiveTrip();
       const spot = db.spots.find(s => s.id === spotId);
@@ -815,19 +645,9 @@
       const daysCount = getDaysCount(trip);
       let buttonsHtml = '';
       for (let i = 0; i < daysCount; i++) {
-        buttonsHtml += `
-          <button onclick="quickAddSpotToSchedule('${spot.id}', ${i}); closeModal();" class="w-full text-left px-4 py-3 rounded-xl border border-slate-200 hover:border-brand-500 hover:bg-brand-50 flex items-center justify-between transition">
-            <div><span class="font-bold text-sm text-slate-900">Day ${i + 1}</span><span class="text-xs text-slate-500 ml-2">${formatDayDate(trip, i)}</span></div>
-            <i class="fa-solid fa-plus text-brand-600"></i>
-          </button>`;
+        buttonsHtml += `<button onclick="quickAddSpotToSchedule('${spot.id}', ${i}); closeModal();" class="w-full text-left px-4 py-3 rounded-xl border border-slate-200 hover:border-brand-500 hover:bg-brand-50 flex items-center justify-between transition"><div><span class="font-bold text-sm text-slate-900">Day ${i + 1}</span><span class="text-xs text-slate-500 ml-2">${formatDayDate(trip, i)}</span></div><i class="fa-solid fa-plus text-brand-600"></i></button>`;
       }
-      openModal(`
-        <div class="p-4 border-b border-slate-200 flex items-center justify-between">
-          <h3 class="font-bold text-base text-slate-900 truncate pr-2">「${escapeHtml(spot.name)}」を追加</h3>
-          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500"><i class="fa-solid fa-xmark"></i></button>
-        </div>
-        <div class="p-4 space-y-2 overflow-y-auto"><p class="text-xs text-slate-500 mb-2">追加する日程を選択してください：</p>${buttonsHtml}</div>
-      `);
+      openModal(`<div class="p-4 border-b border-slate-200 flex items-center justify-between"><h3 class="font-bold text-base text-slate-900 truncate pr-2">「${escapeHtml(spot.name)}」を追加</h3><button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500"><i class="fa-solid fa-xmark"></i></button></div><div class="p-4 space-y-2 overflow-y-auto"><p class="text-xs text-slate-500 mb-2">追加する日程を選択してください：</p>${buttonsHtml}</div>`);
     }
 
     function quickAddSpotToSchedule(spotId, targetDayIndex = currentDayIndex) {
@@ -835,18 +655,10 @@
       const items = getTripSchedules(trip.id, targetDayIndex);
       const last = items[items.length - 1];
       const nextTime = last ? addMinutesToTime(last.startTime, last.durationMinutes) : '09:30';
-      db.schedules.push({
-        id: generateId('sch'), tripId: trip.id, dayIndex: targetDayIndex,
-        itemType: 'spot', spotId, customTitle: null, startTime: nextTime,
-        durationMinutes: 60, sortOrder: items.length, reservation: null,
-      });
-      saveActiveTripToCloud();
-      showToast(`Day ${targetDayIndex + 1} の行程に追加しました`);
+      db.schedules.push({ id: generateId('sch'), tripId: trip.id, dayIndex: targetDayIndex, itemType: 'spot', spotId, customTitle: null, startTime: nextTime, durationMinutes: 60, sortOrder: items.length, reservation: null });
+      saveActiveTripToCloud(); showToast(`Day ${targetDayIndex + 1} の行程に追加しました`);
     }
 
-    // -------------------------------------------------------------------------
-    // 3. 地図
-    // -------------------------------------------------------------------------
     function initOrUpdateMap() {
       const trip = getActiveTrip();
       if (!trip) return;
@@ -860,20 +672,12 @@
       }
       filterEl.innerHTML = html;
 
-      if (!leafletMap) {
-        leafletMap = L.map('map-container').setView([35.005, 135.75], 12);
-        applyMapTileLayer();
-        mapLayerGroup = L.layerGroup().addTo(leafletMap);
-      }
-
+      if (!leafletMap) { leafletMap = L.map('map-container').setView([35.005, 135.75], 12); applyMapTileLayer(); mapLayerGroup = L.layerGroup().addTo(leafletMap); }
       mapLayerGroup.clearLayers();
       const spots = getTripSpots(trip.id);
       const schedules = getTripSchedules(trip.id);
       const spotDayMap = {};
-      schedules.forEach(sc => {
-        if (sc.itemType === 'spot' && sc.spotId && spotDayMap[sc.spotId] === undefined) spotDayMap[sc.spotId] = sc.dayIndex;
-      });
-
+      schedules.forEach(sc => { if (sc.itemType === 'spot' && sc.spotId && spotDayMap[sc.spotId] === undefined) spotDayMap[sc.spotId] = sc.dayIndex; });
       const bounds = [];
       let prevSpot = null;
       if (mapDayFilter === 'all') {
@@ -891,9 +695,7 @@
           const spot = spots.find(s => s.id === sc.spotId);
           if (!spot || !spot.lat || !spot.lng) return;
           addMarker(spot, color, `${idx + 1}`, prevSpot);
-          polyCoords.push([spot.lat, spot.lng]);
-          bounds.push([spot.lat, spot.lng]);
-          prevSpot = spot;
+          polyCoords.push([spot.lat, spot.lng]); bounds.push([spot.lat, spot.lng]); prevSpot = spot;
         });
         if (polyCoords.length >= 2) L.polyline(polyCoords, { color, weight: 3, dashArray: '6, 8', opacity: 0.75 }).addTo(mapLayerGroup);
       }
@@ -902,56 +704,32 @@
 
     function addMarker(spot, color, label, prevSpot) {
       const cat = CATEGORIES[spot.category] || CATEGORIES.other;
-      const icon = L.divIcon({
-        className: '',
-        html: `<div class="custom-pin" style="background:${color}"><span>${escapeHtml(label)}</span></div>`,
-        iconSize: [30, 30], iconAnchor: [15, 30], popupAnchor: [0, -28],
-      });
+      const icon = L.divIcon({ className: '', html: `<div class="custom-pin" style="background:${color}"><span>${escapeHtml(label)}</span></div>`, iconSize: [30, 30], iconAnchor: [15, 30], popupAnchor: [0, -28] });
       const mapUrl = spot.googleMapsUrl || `https://www.google.com/maps/search/?api=1&query=${spot.lat},${spot.lng}`;
       let dirHtml = '';
       if (prevSpot && prevSpot.lat && prevSpot.lng) {
         const dirUrl = `https://www.google.com/maps/dir/?api=1&origin=${prevSpot.lat},${prevSpot.lng}&destination=${spot.lat},${spot.lng}`;
         dirHtml = `<a href="${escapeHtml(dirUrl)}" target="_blank" rel="noopener" class="block mt-1.5 text-center px-2 py-1.5 rounded-lg bg-brand-600 text-white text-xs font-bold">前の地点からの経路</a>`;
       }
-      L.marker([spot.lat, spot.lng], { icon }).addTo(mapLayerGroup).bindPopup(`
-        <div class="min-w-[180px]">
-          <div class="text-[10px] font-bold text-slate-500 mb-0.5">${cat.label}</div>
-          <div class="font-bold text-sm text-slate-900 mb-2">${escapeHtml(spot.name)}</div>
-          <a href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener" class="block text-center px-2 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">Googleマップで開く</a>
-          ${dirHtml}
-        </div>`);
+      L.marker([spot.lat, spot.lng], { icon }).addTo(mapLayerGroup).bindPopup(`<div class="min-w-[180px]"><div class="text-[10px] font-bold text-slate-500 mb-0.5">${cat.label}</div><div class="font-bold text-sm text-slate-900 mb-2">${escapeHtml(spot.name)}</div><a href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener" class="block text-center px-2 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">Googleマップで開く</a>${dirHtml}</div>`);
     }
 
     function setMapDayFilter(filter) { mapDayFilter = filter; initOrUpdateMap(); }
-
     function applyMapTileLayer() {
       if (!leafletMap) return;
       if (tileLayer) leafletMap.removeLayer(tileLayer);
       const toggleBtn = document.getElementById('map-tile-toggle-btn');
       if (currentTileSource === 'gsi') {
-        tileLayer = L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png', {
-          attribution: "<a href='https://maps.gsi.go.jp/development/ichiran.html' target='_blank'>地理院タイル</a>", maxZoom: 18,
-        }).addTo(leafletMap);
+        tileLayer = L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png', { attribution: "<a href='https://maps.gsi.go.jp/development/ichiran.html' target='_blank'>地理院タイル</a>", maxZoom: 18 }).addTo(leafletMap);
         if (toggleBtn) toggleBtn.innerHTML = '<i class="fa-solid fa-layer-group mr-1"></i>OSMに切替';
       } else {
-        tileLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          attribution: '&copy; OpenStreetMap contributors', maxZoom: 19,
-        }).addTo(leafletMap);
+        tileLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap contributors', maxZoom: 19 }).addTo(leafletMap);
         if (toggleBtn) toggleBtn.innerHTML = '<i class="fa-solid fa-layer-group mr-1"></i>地理院に切替';
       }
     }
-
-    function toggleMapTile() {
-      currentTileSource = currentTileSource === 'gsi' ? 'osm' : 'gsi';
-      applyMapTileLayer();
-      showToast(currentTileSource === 'gsi' ? '国土地理院タイルに切り替えました' : 'OpenStreetMap公式タイルに切り替えました');
-    }
-
+    function toggleMapTile() { currentTileSource = currentTileSource === 'gsi' ? 'osm' : 'gsi'; applyMapTileLayer(); showToast(currentTileSource === 'gsi' ? '国土地理院タイルに切り替えました' : 'OpenStreetMap公式タイルに切り替えました'); }
     function fitMapBounds() { initOrUpdateMap(); }
 
-    // -------------------------------------------------------------------------
-    // 4. 費用・メモ
-    // -------------------------------------------------------------------------
     function renderBudget() {
       const trip = getActiveTrip();
       if (!trip) return;
@@ -964,34 +742,16 @@
 
       const summary = {};
       budgets.forEach(b => { summary[b.category] = (summary[b.category] || 0) + Number(b.amount || 0); });
-      document.getElementById('budget-category-summary').innerHTML = Object.entries(BUDGET_CATEGORIES)
-        .filter(([k]) => summary[k] > 0)
-        .map(([k, v]) => `<span class="text-[11px] font-semibold px-2.5 py-1 rounded-full ${v.color}">${v.label}: ${formatYen(summary[k])}</span>`)
-        .join('');
+      document.getElementById('budget-category-summary').innerHTML = Object.entries(BUDGET_CATEGORIES).filter(([k]) => summary[k] > 0).map(([k, v]) => `<span class="text-[11px] font-semibold px-2.5 py-1 rounded-full ${v.color}">${v.label}: ${formatYen(summary[k])}</span>`).join('');
 
       const listEl = document.getElementById('budget-items-list');
-      if (budgets.length === 0) {
-        listEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">まだ予算項目がありません。「項目を追加」から登録できます。</p>`;
-      } else {
+      if (budgets.length === 0) { listEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">まだ予算項目がありません。「項目を追加」から登録できます。</p>`; }
+      else {
         listEl.innerHTML = budgets.map(b => {
           const cat = BUDGET_CATEGORIES[b.category] || BUDGET_CATEGORIES.other;
-          return `
-            <div class="py-3 flex items-center justify-between gap-3">
-              <div class="flex items-center gap-2.5 min-w-0">
-                <span class="w-8 h-8 rounded-xl ${cat.color} flex items-center justify-center shrink-0 text-xs"><i class="fa-solid ${cat.icon}"></i></span>
-                <div class="min-w-0">
-                  <div class="text-sm font-bold text-slate-800 truncate">${escapeHtml(b.title)}</div>
-                  <div class="text-[11px] text-slate-400 truncate">${cat.label}${b.note ? '・' + escapeHtml(b.note) : ''}</div>
-                </div>
-              </div>
-              <div class="flex items-center gap-2 shrink-0">
-                <span class="text-sm font-bold text-slate-900">${formatYen(b.amount)}</span>
-                <button onclick="openBudgetFormModal('${b.id}')" class="p-1.5 text-slate-400 hover:text-slate-700"><i class="fa-solid fa-pen text-xs"></i></button>
-              </div>
-            </div>`;
+          return `<div class="py-3 flex items-center justify-between gap-3"><div class="flex items-center gap-2.5 min-w-0"><span class="w-8 h-8 rounded-xl ${cat.color} flex items-center justify-center shrink-0 text-xs"><i class="fa-solid ${cat.icon}"></i></span><div class="min-w-0"><div class="text-sm font-bold text-slate-800 truncate">${escapeHtml(b.title)}</div><div class="text-[11px] text-slate-400 truncate">${cat.label}${b.note ? '・' + escapeHtml(b.note) : ''}</div></div></div><div class="flex items-center gap-2 shrink-0"><span class="text-sm font-bold text-slate-900">${formatYen(b.amount)}</span><button onclick="openBudgetFormModal('${b.id}')" class="p-1.5 text-slate-400 hover:text-slate-700"><i class="fa-solid fa-pen text-xs"></i></button></div></div>`;
         }).join('');
       }
-
       const memo = getTripMemo(trip.id);
       document.getElementById('trip-memo-textarea').value = memo.content || '';
       document.getElementById('warica-url-input').value = memo.waricaUrl || '';
@@ -1001,10 +761,8 @@
       const trip = getActiveTrip();
       if (!trip) return;
       trip.travelersCount = Math.max(1, Number(trip.travelersCount || 2) + delta);
-      saveActiveTripToCloud();
-      renderBudget();
+      saveActiveTripToCloud(); renderBudget();
     }
-
     function handleMemoInput() {
       const trip = getActiveTrip();
       if (!trip) return;
@@ -1016,24 +774,16 @@
         memo.content = document.getElementById('trip-memo-textarea').value;
         memo.waricaUrl = document.getElementById('warica-url-input').value.trim();
         memo.updatedAt = new Date().toISOString();
-        saveActiveTripToCloud();
-        statusEl.textContent = 'クラウド保存済 ✓';
+        saveActiveTripToCloud(); statusEl.textContent = 'クラウド保存済 ✓';
       }, 600);
     }
-
     function openWaricaLink() {
       const url = document.getElementById('warica-url-input').value.trim();
       if (!url) return showToast('URLを入力してください');
       window.open(url, '_blank', 'noopener');
     }
 
-    // -------------------------------------------------------------------------
-    // モーダル制御
-    // -------------------------------------------------------------------------
-    function openModal(html) {
-      document.getElementById('modal-content').innerHTML = html;
-      document.getElementById('modal-backdrop').classList.remove('hidden');
-    }
+    function openModal(html) { document.getElementById('modal-content').innerHTML = html; document.getElementById('modal-backdrop').classList.remove('hidden'); }
     function closeModal() { document.getElementById('modal-backdrop').classList.add('hidden'); }
     function closeModalOnBackdrop(e) { if (e.target.id === 'modal-backdrop') closeModal(); }
 
@@ -1042,56 +792,12 @@
       const tripsHtml = db.trips.map(t => {
         const isCurrent = t.id === activeId;
         const days = getDaysCount(t);
-        return `
-          <div class="p-3.5 rounded-2xl border ${isCurrent ? 'border-brand-500 bg-brand-50/40' : 'border-slate-200 bg-white'}">
-            <div class="flex items-start justify-between gap-2">
-              <div class="min-w-0 flex-1 cursor-pointer" onclick="switchTrip('${t.id}')">
-                <div class="flex items-center gap-1.5">
-                  ${isCurrent ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand-600 text-white">選択中</span>' : ''}
-                  <h4 class="font-bold text-slate-900 truncate">${escapeHtml(t.title)}</h4>
-                </div>
-                <p class="text-xs text-slate-500 mt-1">${t.startDate} 〜 ${t.endDate}（${days}日間・${t.travelersCount}名）</p>
-              </div>
-              <div class="flex items-center gap-1.5 shrink-0">
-                <button onclick="openEditTripForm('${t.id}')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700" title="旅行情報を編集"><i class="fa-solid fa-pen"></i></button>
-                <button onclick="switchTrip('${t.id}')" class="px-3 py-1.5 rounded-lg text-xs font-bold ${isCurrent ? 'bg-slate-200 text-slate-600' : 'bg-brand-600 text-white'}">${isCurrent ? '開く' : '切替'}</button>
-              </div>
-            </div>
-            <div class="mt-2.5 pt-2.5 border-t border-slate-100 flex items-center justify-between">
-              <span class="text-xs text-slate-500">アクセスコード: <strong class="font-mono text-slate-800 bg-slate-100 px-2 py-0.5 rounded">${escapeHtml(t.accessCode)}</strong></span>
-              <button onclick="copyToClipboard('${escapeHtml(t.accessCode)}')" class="text-xs font-bold text-brand-600 hover:text-brand-700"><i class="fa-regular fa-copy mr-1"></i>コピー</button>
-            </div>
-          </div>`;
+        return `<div class="p-3.5 rounded-2xl border ${isCurrent ? 'border-brand-500 bg-brand-50/40' : 'border-slate-200 bg-white'}"><div class="flex items-start justify-between gap-2"><div class="min-w-0 flex-1 cursor-pointer" onclick="switchTrip('${t.id}')"><div class="flex items-center gap-1.5">${isCurrent ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand-600 text-white">選択中</span>' : ''}<h4 class="font-bold text-slate-900 truncate">${escapeHtml(t.title)}</h4></div><p class="text-xs text-slate-500 mt-1">${t.startDate} 〜 ${t.endDate}（${days}日間・${t.travelersCount}名）</p></div><div class="flex items-center gap-1.5 shrink-0"><button onclick="openEditTripForm('${t.id}')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700" title="旅行情報を編集"><i class="fa-solid fa-pen"></i></button><button onclick="switchTrip('${t.id}')" class="px-3 py-1.5 rounded-lg text-xs font-bold ${isCurrent ? 'bg-slate-200 text-slate-600' : 'bg-brand-600 text-white'}">${isCurrent ? '開く' : '切替'}</button></div></div><div class="mt-2.5 pt-2.5 border-t border-slate-100 flex items-center justify-between"><span class="text-xs text-slate-500">アクセスコード: <strong class="font-mono text-slate-800 bg-slate-100 px-2 py-0.5 rounded">${escapeHtml(t.accessCode)}</strong></span><button onclick="copyToClipboard('${escapeHtml(t.accessCode)}')" class="text-xs font-bold text-brand-600 hover:text-brand-700"><i class="fa-regular fa-copy mr-1"></i>コピー</button></div></div>`;
       }).join('');
-
-      openModal(`
-        <div class="p-4 border-b border-slate-200 flex items-center justify-between">
-          <h3 class="font-bold text-base text-slate-900">旅行切替 / コード共有</h3>
-          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500"><i class="fa-solid fa-xmark"></i></button>
-        </div>
-        <div class="p-4 overflow-y-auto space-y-4">
-          <div class="space-y-2.5">${tripsHtml}</div>
-          <button onclick="openNewTripForm()" class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm shadow-sm transition"><i class="fa-solid fa-plus mr-1.5"></i>新しい旅行を作る</button>
-          <div class="pt-3 border-t border-slate-200">
-            <label class="block text-xs font-bold text-slate-700 mb-1.5">アクセスコードで参加（例：K7mP9xQ2）</label>
-            <div class="flex gap-2">
-              <input id="join-code-input" type="text" placeholder="パートナーから受け取ったコード" class="flex-1 px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-500">
-              <button onclick="joinTripByCode()" class="px-4 py-2.5 rounded-xl bg-slate-800 text-white text-sm font-bold">参加</button>
-            </div>
-            <p class="text-[11px] text-slate-400 mt-1.5">コードを入力するとクラウドから該当の旅行を取得し、リアルタイムで共有できます。</p>
-          </div>
-        </div>
-      `);
+      openModal(`<div class="p-4 border-b border-slate-200 flex items-center justify-between"><h3 class="font-bold text-base text-slate-900">旅行切替 / コード共有</h3><button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500"><i class="fa-solid fa-xmark"></i></button></div><div class="p-4 overflow-y-auto space-y-4"><div class="space-y-2.5">${tripsHtml}</div><button onclick="openNewTripForm()" class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm shadow-sm transition"><i class="fa-solid fa-plus mr-1.5"></i>新しい旅行を作る</button><div class="pt-3 border-t border-slate-200"><label class="block text-xs font-bold text-slate-700 mb-1.5">アクセスコードで参加（例：K7mP9xQ2）</label><div class="flex gap-2"><input id="join-code-input" type="text" placeholder="パートナーから受け取ったコード" class="flex-1 px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-500"><button onclick="joinTripByCode()" class="px-4 py-2.5 rounded-xl bg-slate-800 text-white text-sm font-bold">参加</button></div><p class="text-[11px] text-slate-400 mt-1.5">コードを入力するとクラウドから該当の旅行を取得し、リアルタイムで共有できます。</p></div></div>`);
     }
 
-    function switchTrip(tripId) {
-      currentDayIndex = 0;
-      mapDayFilter = 'all';
-      subscribeToTrip(tripId);
-      closeModal();
-      showToast('旅行を切り替えました');
-    }
-
+    function switchTrip(tripId) { currentDayIndex = 0; mapDayFilter = 'all'; subscribeToTrip(tripId); closeModal(); showToast('旅行を切り替えました'); }
     async function joinTripByCode() {
       const code = document.getElementById('join-code-input').value.trim();
       if (!code) return showToast('アクセスコードを入力してください');
@@ -1099,37 +805,14 @@
       try {
         const q = query(collection(firestoreDb, 'trips'), where('accessCode', '==', code));
         const snap = await getDocs(q);
-        if (snap.empty) {
-          showToast('一致するアクセスコードが見つかりません');
-          return;
-        }
-        const docSnap = snap.docs[0];
-        subscribeToTrip(docSnap.id);
-        closeModal();
-        showToast('旅行に参加しました！');
-      } catch (err) {
-        console.error(err);
-        showToast('検索中にエラーが発生しました');
-      }
+        if (snap.empty) return showToast('一致するアクセスコードが見つかりません');
+        subscribeToTrip(snap.docs[0].id); closeModal(); showToast('旅行に参加しました！');
+      } catch (err) { console.error(err); showToast('検索中にエラーが発生しました'); }
     }
 
     function openNewTripForm() {
       const today = new Date().toISOString().slice(0, 10);
-      openModal(`
-        <div class="p-4 border-b border-slate-200 flex items-center justify-between">
-          <h3 class="font-bold text-base text-slate-900">新しい旅行を作成</h3>
-          <button onclick="openTripModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500"><i class="fa-solid fa-arrow-left"></i></button>
-        </div>
-        <form onsubmit="createTrip(event)" class="p-4 space-y-3.5 overflow-y-auto">
-          <div><label class="block text-xs font-bold text-slate-700 mb-1">旅行タイトル *</label><input id="new-trip-title" required placeholder="例：北海道グルメ旅" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm"></div>
-          <div class="grid grid-cols-2 gap-3">
-            <div><label class="block text-xs font-bold text-slate-700 mb-1">開始日 *</label><input id="new-trip-start" type="date" required value="${today}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm"></div>
-            <div><label class="block text-xs font-bold text-slate-700 mb-1">終了日 *</label><input id="new-trip-end" type="date" required value="${today}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm"></div>
-          </div>
-          <div><label class="block text-xs font-bold text-slate-700 mb-1">人数目安</label><input id="new-trip-count" type="number" min="1" value="2" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm"></div>
-          <button type="submit" class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm mt-2">作成して開く</button>
-        </form>
-      `);
+      openModal(`<div class="p-4 border-b border-slate-200 flex items-center justify-between"><h3 class="font-bold text-base text-slate-900">新しい旅行を作成</h3><button onclick="openTripModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500"><i class="fa-solid fa-arrow-left"></i></button></div><form onsubmit="createTrip(event)" class="p-4 space-y-3.5 overflow-y-auto"><div><label class="block text-xs font-bold text-slate-700 mb-1">旅行タイトル *</label><input id="new-trip-title" required placeholder="例：北海道グルメ旅" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm"></div><div class="grid grid-cols-2 gap-3"><div><label class="block text-xs font-bold text-slate-700 mb-1">開始日 *</label><input id="new-trip-start" type="date" required value="${today}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm"></div><div><label class="block text-xs font-bold text-slate-700 mb-1">終了日 *</label><input id="new-trip-end" type="date" required value="${today}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm"></div></div><div><label class="block text-xs font-bold text-slate-700 mb-1">人数目安</label><input id="new-trip-count" type="number" min="1" value="2" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm"></div><button type="submit" class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm mt-2">作成して開く</button></form>`);
     }
 
     async function createTrip(e) {
@@ -1140,39 +823,16 @@
       if (endDate < startDate) endDate = startDate;
       const travelersCount = Math.max(1, Number(document.getElementById('new-trip-count').value || 2));
       const now = new Date().toISOString();
-      const newTrip = {
-        id: generateId('trip'), accessCode: generateAccessCode(8),
-        title, startDate, endDate, travelersCount, createdAt: now, updatedAt: now,
-      };
-      db.trips.unshift(newTrip);
-      db.activeTripId = newTrip.id;
-      meta.activeTripId = newTrip.id;
+      const newTrip = { id: generateId('trip'), accessCode: generateAccessCode(8), title, startDate, endDate, travelersCount, createdAt: now, updatedAt: now };
+      db.trips.unshift(newTrip); db.activeTripId = newTrip.id; meta.activeTripId = newTrip.id;
       if (!meta.savedTripIds.includes(newTrip.id)) meta.savedTripIds.unshift(newTrip.id);
-      saveMeta();
-      await saveActiveTripToCloud();
-      subscribeToTrip(newTrip.id);
-      closeModal();
-      showToast('新しい旅行を作成しました');
+      saveMeta(); await saveActiveTripToCloud(); subscribeToTrip(newTrip.id); closeModal(); showToast('新しい旅行を作成しました');
     }
 
     function openEditTripForm(tripId) {
       const trip = db.trips.find(t => t.id === tripId);
       if (!trip) return;
-      openModal(`
-        <div class="p-4 border-b border-slate-200 flex items-center justify-between">
-          <h3 class="font-bold text-base text-slate-900">旅行情報を編集</h3>
-          <button onclick="openTripModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500"><i class="fa-solid fa-arrow-left"></i></button>
-        </div>
-        <form onsubmit="saveTripEdit(event, '${trip.id}')" class="p-4 space-y-3.5 overflow-y-auto">
-          <div><label class="block text-xs font-bold text-slate-700 mb-1">旅行タイトル *</label><input id="edit-trip-title" required value="${escapeHtml(trip.title)}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm"></div>
-          <div class="grid grid-cols-2 gap-3">
-            <div><label class="block text-xs font-bold text-slate-700 mb-1">開始日 *</label><input id="edit-trip-start" type="date" required value="${trip.startDate}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm"></div>
-            <div><label class="block text-xs font-bold text-slate-700 mb-1">終了日 *</label><input id="edit-trip-end" type="date" required value="${trip.endDate}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm"></div>
-          </div>
-          <div><label class="block text-xs font-bold text-slate-700 mb-1">人数目安</label><input id="edit-trip-count" type="number" min="1" value="${trip.travelersCount || 2}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm"></div>
-          <button type="submit" class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm mt-2">変更を保存</button>
-        </form>
-      `);
+      openModal(`<div class="p-4 border-b border-slate-200 flex items-center justify-between"><h3 class="font-bold text-base text-slate-900">旅行情報を編集</h3><button onclick="openTripModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500"><i class="fa-solid fa-arrow-left"></i></button></div><form onsubmit="saveTripEdit(event, '${trip.id}')" class="p-4 space-y-3.5 overflow-y-auto"><div><label class="block text-xs font-bold text-slate-700 mb-1">旅行タイトル *</label><input id="edit-trip-title" required value="${escapeHtml(trip.title)}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm"></div><div class="grid grid-cols-2 gap-3"><div><label class="block text-xs font-bold text-slate-700 mb-1">開始日 *</label><input id="edit-trip-start" type="date" required value="${trip.startDate}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm"></div><div><label class="block text-xs font-bold text-slate-700 mb-1">終了日 *</label><input id="edit-trip-end" type="date" required value="${trip.endDate}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm"></div></div><div><label class="block text-xs font-bold text-slate-700 mb-1">人数目安</label><input id="edit-trip-count" type="number" min="1" value="${trip.travelersCount || 2}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm"></div><button type="submit" class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm mt-2">変更を保存</button></form>`);
     }
 
     function saveTripEdit(e, tripId) {
@@ -1183,14 +843,9 @@
       let endDate = document.getElementById('edit-trip-end').value;
       if (endDate < startDate) endDate = startDate;
       trip.title = document.getElementById('edit-trip-title').value.trim();
-      trip.startDate = startDate;
-      trip.endDate = endDate;
+      trip.startDate = startDate; trip.endDate = endDate;
       trip.travelersCount = Math.max(1, Number(document.getElementById('edit-trip-count').value || 2));
-      saveActiveTripToCloud();
-      renderHeader();
-      switchTab(currentTab);
-      closeModal();
-      showToast('旅行情報を更新しました');
+      saveActiveTripToCloud(); renderHeader(); switchTab(currentTab); closeModal(); showToast('旅行情報を更新しました');
     }
 
     function openAddScheduleChoiceModal() {
@@ -1198,59 +853,20 @@
       const targetDay = currentDayIndex === -1 ? 0 : currentDayIndex;
       const spots = getTripSpots(trip.id);
       const spotsHtml = spots.length > 0
-        ? spots.map(s => {
-            const cat = CATEGORIES[s.category] || CATEGORIES.other;
-            return `<button onclick="addScheduleSpot('${s.id}')" class="w-full text-left p-3 rounded-xl border border-slate-200 hover:border-brand-400 hover:bg-brand-50/40 flex items-center justify-between gap-2 transition"><div class="min-w-0"><span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${cat.color}">${cat.label}</span><div class="font-bold text-sm text-slate-900 mt-1 truncate">${escapeHtml(s.name)}</div></div><i class="fa-solid fa-plus text-brand-600"></i></button>`;
-          }).join('')
+        ? spots.map(s => { const cat = CATEGORIES[s.category] || CATEGORIES.other; return `<button onclick="addScheduleSpot('${s.id}')" class="w-full text-left p-3 rounded-xl border border-slate-200 hover:border-brand-400 hover:bg-brand-50/40 flex items-center justify-between gap-2 transition"><div class="min-w-0"><span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${cat.color}">${cat.label}</span><div class="font-bold text-sm text-slate-900 mt-1 truncate">${escapeHtml(s.name)}</div></div><i class="fa-solid fa-plus text-brand-600"></i></button>`; }).join('')
         : `<p class="text-xs text-slate-500 py-3 text-center">まだ場所リストにスポットがありません。</p>`;
-
-      openModal(`
-        <div class="p-4 border-b border-slate-200 flex items-center justify-between">
-          <h3 class="font-bold text-base text-slate-900">Day ${targetDay + 1} に予定を追加</h3>
-          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500"><i class="fa-solid fa-xmark"></i></button>
-        </div>
-        <div class="p-4 overflow-y-auto space-y-4">
-          <div>
-            <h4 class="text-xs font-bold text-slate-500 mb-2">自由枠を追加</h4>
-            <div class="grid grid-cols-3 gap-2">
-              <button onclick="addScheduleCustom('移動', 30)" class="py-2.5 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold"><i class="fa-solid fa-train mr-1"></i>移動</button>
-              <button onclick="addScheduleCustom('散策・自由時間', 60)" class="py-2.5 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold"><i class="fa-solid fa-person-walking mr-1"></i>散策</button>
-              <button onclick="addScheduleCustom('休憩・カフェ', 30)" class="py-2.5 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold"><i class="fa-solid fa-mug-hot mr-1"></i>休憩</button>
-            </div>
-          </div>
-          <div class="pt-3 border-t border-slate-200">
-            <div class="flex items-center justify-between mb-2">
-              <h4 class="text-xs font-bold text-slate-500">場所リストから追加</h4>
-              <button onclick="closeModal(); switchTab('spots'); openSpotFormModal();" class="text-xs font-bold text-brand-600">+ 新規スポット登録</button>
-            </div>
-            <div class="space-y-2 max-h-60 overflow-y-auto">${spotsHtml}</div>
-          </div>
-        </div>
-      `);
+      openModal(`<div class="p-4 border-b border-slate-200 flex items-center justify-between"><h3 class="font-bold text-base text-slate-900">Day ${targetDay + 1} に予定を追加</h3><button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500"><i class="fa-solid fa-xmark"></i></button></div><div class="p-4 overflow-y-auto space-y-4"><div><h4 class="text-xs font-bold text-slate-500 mb-2">自由枠を追加</h4><div class="grid grid-cols-3 gap-2"><button onclick="addScheduleCustom('移動', 30)" class="py-2.5 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold"><i class="fa-solid fa-train mr-1"></i>移動</button><button onclick="addScheduleCustom('散策・自由時間', 60)" class="py-2.5 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold"><i class="fa-solid fa-person-walking mr-1"></i>散策</button><button onclick="addScheduleCustom('休憩・カフェ', 30)" class="py-2.5 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold"><i class="fa-solid fa-mug-hot mr-1"></i>休憩</button></div></div><div class="pt-3 border-t border-slate-200"><div class="flex items-center justify-between mb-2"><h4 class="text-xs font-bold text-slate-500">場所リストから追加</h4><button onclick="closeModal(); switchTab('spots'); openSpotFormModal();" class="text-xs font-bold text-brand-600">+ 新規スポット登録</button></div><div class="space-y-2 max-h-60 overflow-y-auto">${spotsHtml}</div></div></div>`);
     }
 
-    function addScheduleSpot(spotId) {
-      const targetDay = currentDayIndex === -1 ? 0 : currentDayIndex;
-      quickAddSpotToSchedule(spotId, targetDay);
-      closeModal();
-      renderSchedule();
-    }
-
+    function addScheduleSpot(spotId) { const targetDay = currentDayIndex === -1 ? 0 : currentDayIndex; quickAddSpotToSchedule(spotId, targetDay); closeModal(); renderSchedule(); }
     function addScheduleCustom(title, mins) {
       const trip = getActiveTrip();
       const targetDay = currentDayIndex === -1 ? 0 : currentDayIndex;
       const items = getTripSchedules(trip.id, targetDay);
       const last = items[items.length - 1];
       const nextTime = last ? addMinutesToTime(last.startTime, last.durationMinutes) : '09:00';
-      db.schedules.push({
-        id: generateId('sch'), tripId: trip.id, dayIndex: targetDay,
-        itemType: 'custom', spotId: null, customTitle: title,
-        startTime: nextTime, durationMinutes: mins, sortOrder: items.length, reservation: null,
-      });
-      saveActiveTripToCloud();
-      closeModal();
-      renderSchedule();
-      showToast(`Day ${targetDay + 1} に「${title}」を追加しました`);
+      db.schedules.push({ id: generateId('sch'), tripId: trip.id, dayIndex: targetDay, itemType: 'custom', spotId: null, customTitle: title, startTime: nextTime, durationMinutes: mins, sortOrder: items.length, reservation: null });
+      saveActiveTripToCloud(); closeModal(); renderSchedule(); showToast(`Day ${targetDay + 1} に「${title}」を追加しました`);
     }
 
     function openScheduleDetailModal(scheduleId) {
@@ -1262,33 +878,8 @@
       const title = item.itemType === 'custom' ? (item.customTitle || '自由枠') : (spot ? spot.name : 'スポット');
       const res = item.reservation || { confirmationNumber: '', url: '', note: '' };
       let dayOpts = '';
-      for (let i = 0; i < daysCount; i++) {
-        dayOpts += `<option value="${i}" ${item.dayIndex === i ? 'selected' : ''}>Day ${i + 1} (${formatDayDate(trip, i)})</option>`;
-      }
-      openModal(`
-        <div class="p-4 border-b border-slate-200 flex items-center justify-between">
-          <h3 class="font-bold text-base text-slate-900 truncate pr-2">${escapeHtml(title)}</h3>
-          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500"><i class="fa-solid fa-xmark"></i></button>
-        </div>
-        <form onsubmit="saveScheduleDetail(event, '${item.id}')" class="p-4 space-y-3.5 overflow-y-auto">
-          ${item.itemType === 'custom' ? `<div><label class="block text-xs font-bold text-slate-700 mb-1">タイトル</label><input id="sch-custom-title" required value="${escapeHtml(item.customTitle || '')}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm"></div>` : ''}
-          <div class="grid grid-cols-3 gap-2">
-            <div><label class="block text-xs font-bold text-slate-700 mb-1">日程</label><select id="sch-day-index" class="w-full px-2 py-2.5 rounded-xl border border-slate-200 text-xs">${dayOpts}</select></div>
-            <div><label class="block text-xs font-bold text-slate-700 mb-1">開始時刻</label><input id="sch-start-time" type="time" value="${escapeHtml(item.startTime)}" class="w-full px-2 py-2.5 rounded-xl border border-slate-200 text-sm"></div>
-            <div><label class="block text-xs font-bold text-slate-700 mb-1">所要(分)</label><input id="sch-duration" type="number" min="5" step="5" value="${item.durationMinutes}" class="w-full px-2 py-2.5 rounded-xl border border-slate-200 text-sm"></div>
-          </div>
-          <div class="p-3.5 rounded-2xl bg-emerald-50/60 border border-emerald-100 space-y-2.5">
-            <h4 class="text-xs font-bold text-emerald-800"><i class="fa-solid fa-ticket mr-1"></i>予約情報（任意）</h4>
-            <input id="sch-res-num" placeholder="予約確認番号" value="${escapeHtml(res.confirmationNumber)}" class="w-full px-3 py-2 rounded-xl bg-white border border-emerald-200 text-xs">
-            <input id="sch-res-url" type="url" placeholder="予約サイトURL (https://...)" value="${escapeHtml(res.url)}" class="w-full px-3 py-2 rounded-xl bg-white border border-emerald-200 text-xs">
-            <textarea id="sch-res-note" rows="2" placeholder="集合時間・注意点などのメモ" class="w-full px-3 py-2 rounded-xl bg-white border border-emerald-200 text-xs">${escapeHtml(res.note)}</textarea>
-          </div>
-          <div class="flex gap-2 pt-2">
-            <button type="button" onclick="deleteScheduleItem('${item.id}')" class="px-4 py-3 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 font-bold text-sm"><i class="fa-solid fa-trash"></i></button>
-            <button type="submit" class="flex-1 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm">保存する</button>
-          </div>
-        </form>
-      `);
+      for (let i = 0; i < daysCount; i++) dayOpts += `<option value="${i}" ${item.dayIndex === i ? 'selected' : ''}>Day ${i + 1} (${formatDayDate(trip, i)})</option>`;
+      openModal(`<div class="p-4 border-b border-slate-200 flex items-center justify-between"><h3 class="font-bold text-base text-slate-900 truncate pr-2">${escapeHtml(title)}</h3><button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500"><i class="fa-solid fa-xmark"></i></button></div><form onsubmit="saveScheduleDetail(event, '${item.id}')" class="p-4 space-y-3.5 overflow-y-auto">${item.itemType === 'custom' ? `<div><label class="block text-xs font-bold text-slate-700 mb-1">タイトル</label><input id="sch-custom-title" required value="${escapeHtml(item.customTitle || '')}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm"></div>` : ''}<div class="grid grid-cols-3 gap-2"><div><label class="block text-xs font-bold text-slate-700 mb-1">日程</label><select id="sch-day-index" class="w-full px-2 py-2.5 rounded-xl border border-slate-200 text-xs">${dayOpts}</select></div><div><label class="block text-xs font-bold text-slate-700 mb-1">開始時刻</label><input id="sch-start-time" type="time" value="${escapeHtml(item.startTime)}" class="w-full px-2 py-2.5 rounded-xl border border-slate-200 text-sm"></div><div><label class="block text-xs font-bold text-slate-700 mb-1">所要(分)</label><input id="sch-duration" type="number" min="5" step="5" value="${item.durationMinutes}" class="w-full px-2 py-2.5 rounded-xl border border-slate-200 text-sm"></div></div><div class="p-3.5 rounded-2xl bg-emerald-50/60 border border-emerald-100 space-y-2.5"><h4 class="text-xs font-bold text-emerald-800"><i class="fa-solid fa-ticket mr-1"></i>予約情報（任意）</h4><input id="sch-res-num" placeholder="予約確認番号" value="${escapeHtml(res.confirmationNumber)}" class="w-full px-3 py-2 rounded-xl bg-white border border-emerald-200 text-xs"><input id="sch-res-url" type="url" placeholder="予約サイトURL (https://...)" value="${escapeHtml(res.url)}" class="w-full px-3 py-2 rounded-xl bg-white border border-emerald-200 text-xs"><textarea id="sch-res-note" rows="2" placeholder="集合時間・注意点などのメモ" class="w-full px-3 py-2 rounded-xl bg-white border border-emerald-200 text-xs">${escapeHtml(res.note)}</textarea></div><div class="flex gap-2 pt-2"><button type="button" onclick="deleteScheduleItem('${item.id}')" class="px-4 py-3 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 font-bold text-sm"><i class="fa-solid fa-trash"></i></button><button type="submit" class="flex-1 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm">保存する</button></div></form>`);
     }
 
     function saveScheduleDetail(e, id) {
@@ -1303,55 +894,15 @@
       const url = document.getElementById('sch-res-url').value.trim();
       const note = document.getElementById('sch-res-note').value.trim();
       item.reservation = (cn || url || note) ? { confirmationNumber: cn, url, note } : null;
-      saveActiveTripToCloud();
-      closeModal();
-      renderSchedule();
-      showToast('予定を更新しました');
+      saveActiveTripToCloud(); closeModal(); renderSchedule(); showToast('予定を更新しました');
     }
 
-    function deleteScheduleItem(id) {
-      db.schedules = db.schedules.filter(s => s.id !== id);
-      saveActiveTripToCloud();
-      closeModal();
-      renderSchedule();
-      showToast('予定を削除しました');
-    }
+    function deleteScheduleItem(id) { db.schedules = db.schedules.filter(s => s.id !== id); saveActiveTripToCloud(); closeModal(); renderSchedule(); showToast('予定を削除しました'); }
 
     function openSpotFormModal(spotId = null) {
       const spot = spotId ? db.spots.find(s => s.id === spotId) : null;
       const catOpts = Object.entries(CATEGORIES).map(([k, v]) => `<option value="${k}" ${(spot?.category || 'sightseeing') === k ? 'selected' : ''}>${v.label}</option>`).join('');
-      openModal(`
-        <div class="p-4 border-b border-slate-200 flex items-center justify-between">
-          <h3 class="font-bold text-base text-slate-900">${spot ? 'スポットを編集' : 'スポットを登録'}</h3>
-          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500"><i class="fa-solid fa-xmark"></i></button>
-        </div>
-        <form onsubmit="saveSpot(event, '${spot ? spot.id : ''}')" class="p-4 space-y-3.5 overflow-y-auto">
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">スポット名・住所から検索（座標自動取得）</label>
-            <div class="flex gap-2">
-              <input id="spot-search-query" type="text" placeholder="例：金閣寺 / 浅草寺" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-sm">
-              <button type="button" onclick="searchPlaceNominatim()" class="px-3.5 py-2 rounded-xl bg-slate-800 text-white text-xs font-bold shrink-0">検索</button>
-            </div>
-            <div id="spot-search-results" class="mt-2 space-y-1.5"></div>
-          </div>
-          <div class="grid grid-cols-3 gap-2">
-            <div class="col-span-2"><label class="block text-xs font-bold text-slate-700 mb-1">スポット名 *</label><input id="spot-name" required value="${escapeHtml(spot?.name || '')}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm"></div>
-            <div><label class="block text-xs font-bold text-slate-700 mb-1">カテゴリ</label><select id="spot-category" class="w-full px-2 py-2.5 rounded-xl border border-slate-200 text-sm">${catOpts}</select></div>
-          </div>
-          <div><label class="block text-xs font-bold text-slate-700 mb-1">住所・エリア</label><input id="spot-address" value="${escapeHtml(spot?.address || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"></div>
-          <div class="grid grid-cols-2 gap-2">
-            <div><label class="block text-[11px] text-slate-500 mb-0.5">緯度 (lat)</label><input id="spot-lat" type="number" step="any" value="${spot?.lat || ''}" placeholder="自動入力" class="w-full px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs"></div>
-            <div><label class="block text-[11px] text-slate-500 mb-0.5">経度 (lng)</label><input id="spot-lng" type="number" step="any" value="${spot?.lng || ''}" placeholder="自動入力" class="w-full px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs"></div>
-          </div>
-          <div><label class="block text-xs font-bold text-slate-700 mb-1">SNS等URL</label><input id="spot-sns-url" type="url" value="${escapeHtml(spot?.snsUrl || '')}" placeholder="https://..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"></div>
-          <div><label class="block text-xs font-bold text-slate-700 mb-1">GoogleマップURL</label><input id="spot-gmap-url" type="url" value="${escapeHtml(spot?.googleMapsUrl || '')}" placeholder="https://maps.google.com/..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"></div>
-          <div><label class="block text-xs font-bold text-slate-700 mb-1">一言メモ</label><textarea id="spot-memo" rows="2" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">${escapeHtml(spot?.memo || '')}</textarea></div>
-          <div class="flex gap-2 pt-2">
-            ${spot ? `<button type="button" onclick="deleteSpot('${spot.id}')" class="px-4 py-3 rounded-xl bg-rose-50 text-rose-600 font-bold text-sm"><i class="fa-solid fa-trash"></i></button>` : ''}
-            <button type="submit" class="flex-1 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm">保存する</button>
-          </div>
-        </form>
-      `);
+      openModal(`<div class="p-4 border-b border-slate-200 flex items-center justify-between"><h3 class="font-bold text-base text-slate-900">${spot ? 'スポットを編集' : 'スポットを登録'}</h3><button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500"><i class="fa-solid fa-xmark"></i></button></div><form onsubmit="saveSpot(event, '${spot ? spot.id : ''}')" class="p-4 space-y-3.5 overflow-y-auto"><div><label class="block text-xs font-bold text-slate-700 mb-1">スポット名・住所から検索（座標自動取得）</label><div class="flex gap-2"><input id="spot-search-query" type="text" placeholder="例：金閣寺 / 浅草寺" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-sm"><button type="button" onclick="searchPlaceNominatim()" class="px-3.5 py-2 rounded-xl bg-slate-800 text-white text-xs font-bold shrink-0">検索</button></div><div id="spot-search-results" class="mt-2 space-y-1.5"></div></div><div class="grid grid-cols-3 gap-2"><div class="col-span-2"><label class="block text-xs font-bold text-slate-700 mb-1">スポット名 *</label><input id="spot-name" required value="${escapeHtml(spot?.name || '')}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm"></div><div><label class="block text-xs font-bold text-slate-700 mb-1">カテゴリ</label><select id="spot-category" class="w-full px-2 py-2.5 rounded-xl border border-slate-200 text-sm">${catOpts}</select></div></div><div><label class="block text-xs font-bold text-slate-700 mb-1">住所・エリア</label><input id="spot-address" value="${escapeHtml(spot?.address || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"></div><div class="grid grid-cols-2 gap-2"><div><label class="block text-[11px] text-slate-500 mb-0.5">緯度 (lat)</label><input id="spot-lat" type="number" step="any" value="${spot?.lat || ''}" placeholder="自動入力" class="w-full px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs"></div><div><label class="block text-[11px] text-slate-500 mb-0.5">経度 (lng)</label><input id="spot-lng" type="number" step="any" value="${spot?.lng || ''}" placeholder="自動入力" class="w-full px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs"></div></div><div><label class="block text-xs font-bold text-slate-700 mb-1">SNS等URL</label><input id="spot-sns-url" type="url" value="${escapeHtml(spot?.snsUrl || '')}" placeholder="https://..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"></div><div><label class="block text-xs font-bold text-slate-700 mb-1">GoogleマップURL</label><input id="spot-gmap-url" type="url" value="${escapeHtml(spot?.googleMapsUrl || '')}" placeholder="https://maps.google.com/..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"></div><div><label class="block text-xs font-bold text-slate-700 mb-1">一言メモ</label><textarea id="spot-memo" rows="2" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">${escapeHtml(spot?.memo || '')}</textarea></div><div class="flex gap-2 pt-2">${spot ? `<button type="button" onclick="deleteSpot('${spot.id}')" class="px-4 py-3 rounded-xl bg-rose-50 text-rose-600 font-bold text-sm"><i class="fa-solid fa-trash"></i></button>` : ''}<button type="submit" class="flex-1 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm">保存する</button></div></form>`);
     }
 
     async function searchPlaceNominatim() {
@@ -1362,17 +913,12 @@
       try {
         const resp = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=4&accept-language=ja&q=${encodeURIComponent(q)}`);
         const data = await resp.json();
-        if (!data || data.length === 0) {
-          resEl.innerHTML = `<p class="text-xs text-rose-500 py-1">候補が見つかりませんでした。</p>`;
-          return;
-        }
+        if (!data || data.length === 0) { resEl.innerHTML = `<p class="text-xs text-rose-500 py-1">候補が見つかりませんでした。</p>`; return; }
         resEl.innerHTML = data.map(item => {
           const shortName = item.display_name.split(',')[0];
           return `<button type="button" onclick='applyPlaceCandidate(${JSON.stringify(shortName)}, ${JSON.stringify(item.display_name)}, ${item.lat}, ${item.lon})' class="w-full text-left p-2 rounded-lg bg-brand-50 hover:bg-brand-100 border border-brand-100 transition"><div class="text-xs font-bold text-brand-900">${escapeHtml(shortName)}</div><div class="text-[10px] text-slate-600 truncate">${escapeHtml(item.display_name)}</div></button>`;
         }).join('');
-      } catch (e) {
-        resEl.innerHTML = `<p class="text-xs text-rose-500 py-1">検索に失敗しました。</p>`;
-      }
+      } catch (e) { resEl.innerHTML = `<p class="text-xs text-rose-500 py-1">検索に失敗しました。</p>`; }
     }
 
     function applyPlaceCandidate(name, fullAddr, lat, lng) {
@@ -1389,91 +935,36 @@
       const latVal = parseFloat(document.getElementById('spot-lat').value);
       const lngVal = parseFloat(document.getElementById('spot-lng').value);
       const payload = {
-        name: document.getElementById('spot-name').value.trim(),
-        category: document.getElementById('spot-category').value,
-        address: document.getElementById('spot-address').value.trim(),
-        lat: isNaN(latVal) ? null : latVal,
-        lng: isNaN(lngVal) ? null : lngVal,
-        snsUrl: document.getElementById('spot-sns-url').value.trim(),
-        googleMapsUrl: document.getElementById('spot-gmap-url').value.trim(),
+        name: document.getElementById('spot-name').value.trim(), category: document.getElementById('spot-category').value,
+        address: document.getElementById('spot-address').value.trim(), lat: isNaN(latVal) ? null : latVal, lng: isNaN(lngVal) ? null : lngVal,
+        snsUrl: document.getElementById('spot-sns-url').value.trim(), googleMapsUrl: document.getElementById('spot-gmap-url').value.trim(),
         memo: document.getElementById('spot-memo').value.trim(),
       };
-      if (!payload.googleMapsUrl && payload.lat && payload.lng) {
-        payload.googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${payload.lat},${payload.lng}`;
-      }
-      if (spotId) {
-        const target = db.spots.find(s => s.id === spotId);
-        if (target) Object.assign(target, payload);
-        showToast('スポットを更新しました');
-      } else {
-        db.spots.unshift({ id: generateId('spot'), tripId: trip.id, ...payload, createdAt: new Date().toISOString() });
-        showToast('スポットを登録しました');
-      }
-      saveActiveTripToCloud();
-      closeModal();
-      renderSpots();
+      if (!payload.googleMapsUrl && payload.lat && payload.lng) payload.googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${payload.lat},${payload.lng}`;
+      if (spotId) { const target = db.spots.find(s => s.id === spotId); if (target) Object.assign(target, payload); showToast('スポットを更新しました'); }
+      else { db.spots.unshift({ id: generateId('spot'), tripId: trip.id, ...payload, createdAt: new Date().toISOString() }); showToast('スポットを登録しました'); }
+      saveActiveTripToCloud(); closeModal(); renderSpots();
     }
 
-    function deleteSpot(spotId) {
-      db.spots = db.spots.filter(s => s.id !== spotId);
-      saveActiveTripToCloud();
-      closeModal();
-      renderSpots();
-      showToast('スポットを削除しました');
-    }
+    function deleteSpot(spotId) { db.spots = db.spots.filter(s => s.id !== spotId); saveActiveTripToCloud(); closeModal(); renderSpots(); showToast('スポットを削除しました'); }
 
     function openBudgetFormModal(budgetId = null) {
       const item = budgetId ? db.budgets.find(b => b.id === budgetId) : null;
       const catOpts = Object.entries(BUDGET_CATEGORIES).map(([k, v]) => `<option value="${k}" ${(item?.category || 'transport') === k ? 'selected' : ''}>${v.label}</option>`).join('');
-      openModal(`
-        <div class="p-4 border-b border-slate-200 flex items-center justify-between">
-          <h3 class="font-bold text-base text-slate-900">${item ? '予算項目を編集' : '予算項目を追加'}</h3>
-          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500"><i class="fa-solid fa-xmark"></i></button>
-        </div>
-        <form onsubmit="saveBudgetItem(event, '${item ? item.id : ''}')" class="p-4 space-y-3.5">
-          <div><label class="block text-xs font-bold text-slate-700 mb-1">カテゴリ</label><select id="bud-category" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm">${catOpts}</select></div>
-          <div><label class="block text-xs font-bold text-slate-700 mb-1">項目名 *</label><input id="bud-title" required value="${escapeHtml(item?.title || '')}" placeholder="例：新幹線往復、ホテル1泊" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm"></div>
-          <div><label class="block text-xs font-bold text-slate-700 mb-1">金額（円） *</label><input id="bud-amount" type="number" min="0" required value="${item?.amount ?? ''}" placeholder="例：15000" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm"></div>
-          <div><label class="block text-xs font-bold text-slate-700 mb-1">補足メモ</label><input id="bud-note" value="${escapeHtml(item?.note || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"></div>
-          <div class="flex gap-2 pt-2">
-            ${item ? `<button type="button" onclick="deleteBudgetItem('${item.id}')" class="px-4 py-3 rounded-xl bg-rose-50 text-rose-600 font-bold text-sm"><i class="fa-solid fa-trash"></i></button>` : ''}
-            <button type="submit" class="flex-1 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm">保存する</button>
-          </div>
-        </form>
-      `);
+      openModal(`<div class="p-4 border-b border-slate-200 flex items-center justify-between"><h3 class="font-bold text-base text-slate-900">${item ? '予算項目を編集' : '予算項目を追加'}</h3><button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500"><i class="fa-solid fa-xmark"></i></button></div><form onsubmit="saveBudgetItem(event, '${item ? item.id : ''}')" class="p-4 space-y-3.5"><div><label class="block text-xs font-bold text-slate-700 mb-1">カテゴリ</label><select id="bud-category" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm">${catOpts}</select></div><div><label class="block text-xs font-bold text-slate-700 mb-1">項目名 *</label><input id="bud-title" required value="${escapeHtml(item?.title || '')}" placeholder="例：新幹線往復、ホテル1泊" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm"></div><div><label class="block text-xs font-bold text-slate-700 mb-1">金額（円） *</label><input id="bud-amount" type="number" min="0" required value="${item?.amount ?? ''}" placeholder="例：15000" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm"></div><div><label class="block text-xs font-bold text-slate-700 mb-1">補足メモ</label><input id="bud-note" value="${escapeHtml(item?.note || '')}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm"></div><div class="flex gap-2 pt-2">${item ? `<button type="button" onclick="deleteBudgetItem('${item.id}')" class="px-4 py-3 rounded-xl bg-rose-50 text-rose-600 font-bold text-sm"><i class="fa-solid fa-trash"></i></button>` : ''}<button type="submit" class="flex-1 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm">保存する</button></div></form>`);
     }
 
     function saveBudgetItem(e, budgetId) {
       e.preventDefault();
       const trip = getActiveTrip();
-      const payload = {
-        category: document.getElementById('bud-category').value,
-        title: document.getElementById('bud-title').value.trim(),
-        amount: Math.max(0, Number(document.getElementById('bud-amount').value || 0)),
-        note: document.getElementById('bud-note').value.trim(),
-      };
-      if (budgetId) {
-        const target = db.budgets.find(b => b.id === budgetId);
-        if (target) Object.assign(target, payload);
-        showToast('予算項目を更新しました');
-      } else {
-        db.budgets.push({ id: generateId('bud'), tripId: trip.id, ...payload });
-        showToast('予算項目を追加しました');
-      }
-      saveActiveTripToCloud();
-      closeModal();
-      renderBudget();
+      const payload = { category: document.getElementById('bud-category').value, title: document.getElementById('bud-title').value.trim(), amount: Math.max(0, Number(document.getElementById('bud-amount').value || 0)), note: document.getElementById('bud-note').value.trim() };
+      if (budgetId) { const target = db.budgets.find(b => b.id === budgetId); if (target) Object.assign(target, payload); showToast('予算項目を更新しました'); }
+      else { db.budgets.push({ id: generateId('bud'), tripId: trip.id, ...payload }); showToast('予算項目を追加しました'); }
+      saveActiveTripToCloud(); closeModal(); renderBudget();
     }
 
-    function deleteBudgetItem(budgetId) {
-      db.budgets = db.budgets.filter(b => b.id !== budgetId);
-      saveActiveTripToCloud();
-      closeModal();
-      renderBudget();
-      showToast('予算項目を削除しました');
-    }
+    function deleteBudgetItem(budgetId) { db.budgets = db.budgets.filter(b => b.id !== budgetId); saveActiveTripToCloud(); closeModal(); renderBudget(); showToast('予算項目を削除しました'); }
 
-    // HTMLのonclick等から呼べるようにwindowへ公開
     Object.assign(window, {
       switchTab, selectDay, moveScheduleItem, setSpotCategory, openSelectDayForSpotModal,
       quickAddSpotToSchedule, setMapDayFilter, toggleMapTile, fitMapBounds, updateTravelersCount,
@@ -1485,37 +976,18 @@
       deleteBudgetItem, copyToClipboard
     });
 
-    // 初期化（匿名認証 → Firestore接続）
     window.addEventListener('DOMContentLoaded', async () => {
-      try {
-        await signInAnonymously(auth);
-      } catch (err) {
-        console.error('匿名認証エラー:', err);
-        setSyncBadge('error', '認証エラー');
-        showToast('Firebaseの匿名認証に失敗しました');
-        return;
-      }
-
-      loadMeta();
-      await loadSavedTripsList();
-
-      if (meta.activeTripId) {
-        subscribeToTrip(meta.activeTripId);
-      } else if (meta.savedTripIds.length > 0) {
-        subscribeToTrip(meta.savedTripIds[0]);
-      } else {
+      try { await signInAnonymously(auth); }
+      catch (err) { console.error('匿名認証エラー:', err); setSyncBadge('error', '認証エラー'); showToast('Firebaseの匿名認証に失敗しました'); return; }
+      loadMeta(); await loadSavedTripsList();
+      if (meta.activeTripId) subscribeToTrip(meta.activeTripId);
+      else if (meta.savedTripIds.length > 0) subscribeToTrip(meta.savedTripIds[0]);
+      else {
         const sample = createSampleTripObject();
-        db.trips = [sample.trip];
-        db.spots = sample.spots;
-        db.schedules = sample.schedules;
-        db.budgets = sample.budgets;
-        db.memos = [sample.memo];
-        db.activeTripId = sample.trip.id;
-        meta.activeTripId = sample.trip.id;
-        meta.savedTripIds = [sample.trip.id];
-        saveMeta();
-        await saveActiveTripToCloud();
-        subscribeToTrip(sample.trip.id);
+        db.trips = [sample.trip]; db.spots = sample.spots; db.schedules = sample.schedules;
+        db.budgets = sample.budgets; db.memos = [sample.memo]; db.activeTripId = sample.trip.id;
+        meta.activeTripId = sample.trip.id; meta.savedTripIds = [sample.trip.id];
+        saveMeta(); await saveActiveTripToCloud(); subscribeToTrip(sample.trip.id);
       }
       switchTab('schedule');
     });
