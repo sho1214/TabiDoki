@@ -1,18 +1,24 @@
 {
-  "name": "TabiDoki",
-  "short_name": "TabiDoki",
-  "description": "夫婦・パートナーで旅行を計画・共有できるシンプルな旅のしおりアプリ",
-  "start_url": "./index.html",
-  "display": "standalone",
-  "background_color": "#f1f5f9",
-  "theme_color": "#0284c7",
-  "lang": "ja",
-  "icons": [
-    {
-      "src": "apple_touch_icon.jpg",
-      "sizes": "512x512",
-      "type": "image/jpg",
-      "purpose": "any maskable"
-    }
-  ]
+"name": "TabiDoki",
+"short_name": "TabiDoki",
+"description": "夫婦・パートナーで旅行を計画・共有できるシンプルな旅のしおりアプリ",
+"start_url": "./index.html",
+"display": "standalone",
+"background_color": "#f1f5f9",
+"theme_color": "#0284c7",
+"lang": "ja",
+"icons": [
+{
+"src": "apple_touch_icon.jpg",
+"sizes": "512x512",
+"type": "image/jpeg",
+"purpose": "any maskable"
+},
+{
+"src": "tabidoki-logo.svg",
+"sizes": "any",
+"type": "image/svg+xml",
+"purpose": "any maskable"
+}
+]
 }
