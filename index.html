@@ -457,7 +457,6 @@
       const target = document.getElementById(`view-${tabName}`);
       if (target) target.classList.remove('hidden');
 
-      // ホーム画面では下部4タブとヘッダーのホームボタンを隠す
       const isHome = tabName === 'home';
       document.getElementById('bottom-nav').classList.toggle('hidden', isHome);
       document.getElementById('header-home-btn').classList.toggle('hidden', isHome);
@@ -875,7 +874,7 @@
           <div class="p-3 rounded-xl bg-brand-50 border border-brand-100 space-y-1.5">
             <label class="block text-xs font-bold text-brand-800">GoogleマップURL（貼るだけで座標自動取得）</label>
             <input id="spot-gmap-url" type="url" value="${escapeHtml(spot?.googleMapsUrl||'')}" oninput="handleGmapUrlInput()" placeholder="https://maps.app.goo.gl/... または長いURL" class="w-full px-3 py-2 rounded-lg bg-white border border-brand-200 text-xs">
-            <p id="gmap-parse-status" class="text-[11px] text-slate-500">短縮URLは下のGAS設定で自動展開できます。</p>
+            <p id="gmap-parse-status" class="text-[11px] text-slate-500 break-all">短縮URLは下のGAS設定で自動展開できます。</p>
             <details class="text-[11px] text-slate-600"><summary class="cursor-pointer font-semibold">短縮URL自動展開（GAS）の設定</summary><div class="flex gap-1.5 mt-1.5"><input id="gas-url-input" type="url" value="${escapeHtml(gasUrl)}" placeholder="https://script.google.com/macros/s/.../exec" class="flex-1 px-2 py-1.5 rounded border text-[11px] bg-white"><button type="button" onclick="saveGasUrl()" class="px-2.5 py-1.5 rounded bg-slate-800 text-white font-bold">保存</button></div></details>
           </div>
           <div class="grid grid-cols-3 gap-2">
@@ -901,12 +900,22 @@
       showToast('GAS URLを保存しました');
     }
 
-    function extractCoordsFromUrl(url) {
+    function extractCoordsFromUrl(rawUrl) {
+      let url = rawUrl || '';
+      try { url = decodeURIComponent(url); } catch (e) {}
+      try { url = decodeURIComponent(url); } catch (e) {}
+
+      // !3dLAT!4dLNG (Googleマップのピン座標)
       let m = url.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
       if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
-      m = url.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+      // @LAT,LNG (地図中心座標)
+      m = url.match(/@(-?\d+\.\d+),\s*(-?\d+\.\d+)/);
       if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
-      m = url.match(/[?&](?:q|query|ll)=(-?\d+\.\d+),(-?\d+\.\d+)/);
+      // ?q= / ?query= / ?ll= / ?center= / ?destination=
+      m = url.match(/[?&](?:q|query|ll|center|destination|sll)=(-?\d+\.\d+),\s*(-?\d+\.\d+)/);
+      if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
+      // /search/LAT,LNG
+      m = url.match(/\/search\/(-?\d+\.\d+),\s*\+?(-?\d+\.\d+)/);
       if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
       return null;
     }
@@ -926,6 +935,7 @@
         const gasUrl = localStorage.getItem(GAS_URL_KEY);
         if (!gasUrl) { status.textContent = '短縮URLです。下の「GASの設定」を登録すると自動取得できます。'; status.className = 'text-[11px] text-amber-600'; return; }
         status.textContent = '短縮URLを展開中...';
+        status.className = 'text-[11px] text-slate-500';
         clearTimeout(gasExpandTimer);
         gasExpandTimer = setTimeout(async () => {
           try {
@@ -938,9 +948,18 @@
                 document.getElementById('spot-lng').value = c.lng.toFixed(6);
                 status.textContent = '✓ 短縮URLから座標を自動取得しました！';
                 status.className = 'text-[11px] text-emerald-600 font-bold';
-              } else { status.textContent = '座標が見つかりませんでした。'; }
+              } else {
+                status.textContent = `座標が見つかりませんでした。展開URL: ${data.expandedUrl.slice(0, 80)}...`;
+                status.className = 'text-[11px] text-rose-600 break-all';
+              }
+            } else {
+              status.textContent = `展開エラー: ${data.error || '不明なエラー'}`;
+              status.className = 'text-[11px] text-rose-600';
             }
-          } catch { status.textContent = 'GAS展開に失敗しました。'; }
+          } catch (err) {
+            status.textContent = 'GAS通信に失敗しました。';
+            status.className = 'text-[11px] text-rose-600';
+          }
         }, 400);
       }
     }
