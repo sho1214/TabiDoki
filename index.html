@@ -83,7 +83,7 @@
     <!-- ==================== メインコンテンツ領域 ==================== -->
     <main class="flex-1 main-content-pb">
 
-      <!-- ===== 0. ホーム（旅行一覧・コード共有・設定）画面 ===== -->
+      <!-- ===== 0. ホーム（旅行一覧・コード共有）画面 ===== -->
       <section id="view-home" class="view-section">
         <div class="p-4 space-y-4">
           <div class="flex items-center justify-between">
@@ -255,6 +255,16 @@
     import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import { getFirestore, doc, getDoc, setDoc, onSnapshot, collection, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
+    // =========================================================================
+    // ★ アプリ全体設定（GASのURLはここ1箇所だけ変更すれば全端末に反映されます）
+    // =========================================================================
+    const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbwqYKOKOfRdIkgT75_ERQAAvkhlUrAk6ojVA6dBgtUBI0sEN1m9jLEU9yUPQek_XLu2PA/exec';
+
+    function getGasUrl() {
+      return DEFAULT_GAS_URL;
+    }
+
+    // Firebase 設定（本番用）
     const firebaseConfig = {
       apiKey: "AIzaSyBYpXOIIkbrEqsNd1HEfoBNvgKwdbjwdHE",
       authDomain: "travel-planner-c83cd.firebaseapp.com",
@@ -269,8 +279,6 @@
     const firestoreDb = getFirestore(app);
 
     const META_KEY = 'tabidoki_meta_v1';
-    const GAS_URL_KEY = 'tabidoki_gas_url';
-
     const CATEGORIES = {
       sightseeing: { label: '観光', icon: 'fa-camera', color: 'bg-sky-100 text-sky-700 border-sky-200' },
       food:        { label: '食事', icon: 'fa-utensils', color: 'bg-orange-100 text-orange-700 border-orange-200' },
@@ -278,7 +286,6 @@
       shopping:    { label: '買い物', icon: 'fa-bag-shopping', color: 'bg-pink-100 text-pink-700 border-pink-200' },
       other:       { label: '未分類', icon: 'fa-bookmark', color: 'bg-slate-100 text-slate-700 border-slate-200' },
     };
-
     const BUDGET_CATEGORIES = {
       transport: { label: '交通費', icon: 'fa-train', color: 'bg-blue-50 text-blue-700' },
       hotel:     { label: '宿泊費', icon: 'fa-hotel', color: 'bg-purple-50 text-purple-700' },
@@ -286,86 +293,64 @@
       activity:  { label: '観光費', icon: 'fa-ticket', color: 'bg-emerald-50 text-emerald-700' },
       other:     { label: 'その他', icon: 'fa-ellipsis', color: 'bg-slate-100 text-slate-700' },
     };
-
     const DAY_COLORS = ['#0284c7', '#e11d48', '#16a34a', '#9333ea', '#ea580c', '#0d9488'];
 
     let meta = { activeTripId: null, savedTripIds: [] };
     let db = { activeTripId: null, trips: [], spots: [], schedules: [], budgets: [], memos: [] };
-    let currentTab = 'home';
-    let currentDayIndex = 0;
-    let currentSpotCategory = 'all';
-    let mapDayFilter = 'all';
-    let leafletMap = null;
-    let mapLayerGroup = null;
-    let tileLayer = null;
-    let currentTileSource = 'gsi';
-    let sortableInstance = null;
-    let memoSaveTimer = null;
-    let unsubscribeTrip = null;
-    let tempPhotoData = '';
-    let gasExpandTimer = null;
+    let currentTab = 'home', currentDayIndex = 0, currentSpotCategory = 'all', mapDayFilter = 'all';
+    let leafletMap = null, mapLayerGroup = null, tileLayer = null, currentTileSource = 'gsi';
+    let sortableInstance = null, memoSaveTimer = null, gasExpandTimer = null, tempPhotoData = '', unsubscribeTrip = null;
 
-    function generateId(prefix = 'id') { return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`; }
-    function generateAccessCode(length = 8) {
+    function loadMeta() {
+      try { const r = localStorage.getItem(META_KEY); if (r) meta = JSON.parse(r); } catch (e) {}
+    }
+    function saveMeta() {
+      try { localStorage.setItem(META_KEY, JSON.stringify(meta)); } catch (e) {}
+    }
+    function generateId(p = 'id') { return `${p}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`; }
+    function generateAccessCode(len = 8) {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
-      const array = new Uint32Array(length);
-      crypto.getRandomValues(array);
-      return Array.from(array, v => chars[v % chars.length]).join('');
+      const arr = new Uint32Array(len); crypto.getRandomValues(arr);
+      return Array.from(arr, n => chars[n % chars.length]).join('');
     }
-    function escapeHtml(str) {
-      if (str === null || str === undefined) return '';
-      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    function escapeHtml(s) {
+      return (s ?? '').toString().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
-    function formatYen(amount) { return '¥' + Number(amount || 0).toLocaleString('ja-JP'); }
+    function formatYen(a) { return '¥' + Number(a || 0).toLocaleString('ja-JP'); }
     function getDaysCount(trip) {
       if (!trip || !trip.startDate || !trip.endDate) return 1;
       const diff = Math.round((new Date(trip.endDate + 'T00:00:00') - new Date(trip.startDate + 'T00:00:00')) / 86400000) + 1;
       return Math.max(1, diff);
     }
-    function formatDayDate(trip, dayIndex) {
+    function formatDayDate(trip, i) {
       if (!trip || !trip.startDate) return '';
-      const d = new Date(trip.startDate + 'T00:00:00');
-      d.setDate(d.getDate() + dayIndex);
+      const d = new Date(trip.startDate + 'T00:00:00'); d.setDate(d.getDate() + i);
       return `${d.getMonth() + 1}/${d.getDate()}(${['日','月','火','水','木','金','土'][d.getDay()]})`;
     }
-    function addMinutesToTime(timeStr, mins) {
-      const [h, m] = (timeStr || '09:00').split(':').map(Number);
-      const total = h * 60 + m + Number(mins || 0);
-      return `${String(Math.floor(total / 60) % 24).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+    function addMinutesToTime(t, m) {
+      const [h, min] = (t || '09:00').split(':').map(Number);
+      const tot = h * 60 + min + Number(m || 0);
+      return `${String(Math.floor(tot / 60) % 24).padStart(2, '0')}:${String(tot % 60).padStart(2, '0')}`;
     }
     function showToast(msg) {
       const el = document.getElementById('toast');
-      el.textContent = msg;
-      el.classList.remove('hidden');
-      clearTimeout(el._timer);
-      el._timer = setTimeout(() => el.classList.add('hidden'), 2400);
+      el.textContent = msg; el.classList.remove('hidden');
+      clearTimeout(el._timer); el._timer = setTimeout(() => el.classList.add('hidden'), 2400);
     }
     function copyToClipboard(text) {
-      const ta = document.createElement('textarea');
-      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
-      document.body.appendChild(ta); ta.select();
-      try { document.execCommand('copy'); showToast(`コピーしました: ${text}`); } catch { showToast('コピーに失敗しました'); }
-      document.body.removeChild(ta);
-    }
-
-    function saveMeta() { localStorage.setItem(META_KEY, JSON.stringify(meta)); }
-    function loadMeta() {
-      try {
-        const raw = localStorage.getItem(META_KEY);
-        if (raw) meta = JSON.parse(raw);
-      } catch (e) {}
+      navigator.clipboard?.writeText(text).then(() => showToast(`コピーしました: ${text}`)).catch(() => {
+        const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); showToast(`コピーしました: ${text}`);
+      });
     }
 
     function getActiveTrip() { return db.trips.find(t => t.id === db.activeTripId) || db.trips[0]; }
-    function getTripSpots(tripId) { return db.spots.filter(s => s.tripId === tripId); }
-    function getTripSchedules(tripId, dayIndex = null) {
-      return db.schedules.filter(s => s.tripId === tripId && (dayIndex === null || s.dayIndex === dayIndex)).sort((a, b) => a.sortOrder - b.sortOrder);
-    }
-    function getTripBudgets(tripId) { return db.budgets.filter(b => b.tripId === tripId); }
-    function getTripMemo(tripId) {
-      let memo = db.memos.find(m => m.tripId === tripId);
-      if (!memo) { memo = { tripId, content: '', waricaUrl: '', updatedAt: new Date().toISOString() }; db.memos.push(memo); }
-      return memo;
+    function getTripSpots(id) { return db.spots.filter(s => s.tripId === id); }
+    function getTripSchedules(id, d = null) { return db.schedules.filter(s => s.tripId === id && (d === null || s.dayIndex === d)).sort((a, b) => a.sortOrder - b.sortOrder); }
+    function getTripBudgets(id) { return db.budgets.filter(b => b.tripId === id); }
+    function getTripMemo(id) {
+      let m = db.memos.find(x => x.tripId === id);
+      if (!m) { m = { tripId: id, content: '', waricaUrl: '', updatedAt: new Date().toISOString() }; db.memos.push(m); }
+      return m;
     }
 
     function createSampleTripObject() {
@@ -374,15 +359,15 @@
       return {
         trip: { id: tripId, accessCode: generateAccessCode(8), title: '京都・嵐山 ゆっくり夫婦旅', startDate: '2026-12-27', endDate: '2026-12-28', travelersCount: 2, createdAt: now, updatedAt: now },
         spots: [
-          { id: 'spot_1', tripId, name: '清水寺', category: 'sightseeing', address: '京都府京都市東山区清水1丁目294', lat: 34.9949, lng: 135.7850, snsUrl: '', googleMapsUrl: 'https://www.google.com/maps/search/?api=1&query=34.9949,135.7850', memo: '朝早めに行くと空いています。', photoData: '', createdAt: now },
-          { id: 'spot_2', tripId, name: '錦市場', category: 'food', address: '京都府京都市中京区西大文字町609', lat: 35.0050, lng: 135.7649, snsUrl: '', googleMapsUrl: 'https://www.google.com/maps/search/?api=1&query=35.0050,135.7649', memo: '食べ歩きランチ。', photoData: '', createdAt: now },
+          { id: 'spot_1', tripId, name: '清水寺', category: 'sightseeing', address: '京都市東山区清水1丁目294', lat: 34.9949, lng: 135.7850, snsUrl: '', googleMapsUrl: '', memo: '朝早めが空いていておすすめ。', photoData: '', createdAt: now },
+          { id: 'spot_2', tripId, name: '錦市場', category: 'food', address: '京都市中京区西大文字町609', lat: 35.0050, lng: 135.7649, snsUrl: '', googleMapsUrl: '', memo: '食べ歩きランチ。', photoData: '', createdAt: now }
         ],
         schedules: [
           { id: 'sch_1', tripId, dayIndex: 0, itemType: 'spot', spotId: 'spot_1', customTitle: null, startTime: '09:30', durationMinutes: 90, sortOrder: 0, reservation: null },
-          { id: 'sch_2', tripId, dayIndex: 0, itemType: 'spot', spotId: 'spot_2', customTitle: null, startTime: '11:30', durationMinutes: 90, sortOrder: 1, reservation: null },
+          { id: 'sch_2', tripId, dayIndex: 0, itemType: 'spot', spotId: 'spot_2', customTitle: null, startTime: '11:30', durationMinutes: 90, sortOrder: 1, reservation: null }
         ],
-        budgets: [{ id: 'bud_1', tripId, category: 'transport', title: '新幹線往復（2名分）', amount: 56000, note: '東京〜京都' }],
-        memo: { tripId, content: '【持ち物チェック】\n・歩きやすいスニーカー\n・モバイルバッテリー', waricaUrl: '', updatedAt: now }
+        budgets: [{ id: 'bud_1', tripId, category: 'transport', title: '新幹線往復（2名分）', amount: 56000, note: '' }],
+        memo: { tripId, content: '・歩きやすいスニーカー\n・モバイルバッテリー', waricaUrl: '', updatedAt: now }
       };
     }
 
@@ -390,20 +375,15 @@
       const trip = getActiveTrip();
       if (!trip) return;
       const payload = {
+        accessCode: trip.accessCode,
         trip,
         spots: getTripSpots(trip.id),
-        schedules: db.schedules.filter(s => s.tripId === trip.id),
+        schedules: getTripSchedules(trip.id),
         budgets: getTripBudgets(trip.id),
         memo: getTripMemo(trip.id),
-        accessCode: trip.accessCode,
         updatedAt: new Date().toISOString()
       };
-      try {
-        await setDoc(doc(firestoreDb, 'trips', trip.id), payload);
-      } catch (e) {
-        console.error('Firestore保存エラー:', e);
-        showToast('クラウド保存に失敗しました');
-      }
+      try { await setDoc(doc(firestoreDb, 'trips', trip.id), payload); } catch (e) { console.error(e); showToast('保存エラー（Firebase設定を確認してください）'); }
     }
 
     function subscribeToTrip(tripId) {
@@ -867,15 +847,13 @@
       const spot = spotId ? db.spots.find(s => s.id === spotId) : null;
       tempPhotoData = spot?.photoData || '';
       const catOpts = Object.entries(CATEGORIES).map(([k, v]) => `<option value="${k}" ${(spot?.category||'sightseeing')===k?'selected':''}>${v.label}</option>`).join('');
-      const gasUrl = localStorage.getItem(GAS_URL_KEY) || '';
       openModal(`
         <div class="p-4 border-b border-slate-200 flex justify-between items-center"><h3 class="font-bold text-base">${spot?'スポット編集':'スポット登録'}</h3><button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100"><i class="fa-solid fa-xmark"></i></button></div>
         <form onsubmit="saveSpot(event, '${spot?spot.id:''}')" class="p-4 space-y-3 overflow-y-auto">
           <div class="p-3 rounded-xl bg-brand-50 border border-brand-100 space-y-1.5">
-            <label class="block text-xs font-bold text-brand-800">GoogleマップURL（貼るだけで座標自動取得）</label>
+            <label class="block text-xs font-bold text-brand-800">GoogleマップURL（貼るだけで住所・座標を自動取得）</label>
             <input id="spot-gmap-url" type="url" value="${escapeHtml(spot?.googleMapsUrl||'')}" oninput="handleGmapUrlInput()" placeholder="https://maps.app.goo.gl/... または長いURL" class="w-full px-3 py-2 rounded-lg bg-white border border-brand-200 text-xs">
-            <p id="gmap-parse-status" class="text-[11px] text-slate-500 break-all">短縮URLは下のGAS設定で自動展開できます。</p>
-            <details class="text-[11px] text-slate-600"><summary class="cursor-pointer font-semibold">短縮URL自動展開（GAS）の設定</summary><div class="flex gap-1.5 mt-1.5"><input id="gas-url-input" type="url" value="${escapeHtml(gasUrl)}" placeholder="https://script.google.com/macros/s/.../exec" class="flex-1 px-2 py-1.5 rounded border text-[11px] bg-white"><button type="button" onclick="saveGasUrl()" class="px-2.5 py-1.5 rounded bg-slate-800 text-white font-bold">保存</button></div></details>
+            <p id="gmap-parse-status" class="text-[11px] text-slate-500 break-all">短縮URLを貼ると自動で展開して座標を取得します。</p>
           </div>
           <div class="grid grid-cols-3 gap-2">
             <div class="col-span-2"><label class="block text-xs font-bold mb-1">スポット名 *</label><input id="spot-name" required value="${escapeHtml(spot?.name||'')}" class="w-full px-3 py-2 rounded-xl border text-sm"></div>
@@ -894,29 +872,36 @@
       `);
     }
 
-    function saveGasUrl() {
-      const val = document.getElementById('gas-url-input').value.trim();
-      localStorage.setItem(GAS_URL_KEY, val);
-      showToast('GAS URLを保存しました');
-    }
-
     function extractCoordsFromUrl(rawUrl) {
       let url = rawUrl || '';
       try { url = decodeURIComponent(url); } catch (e) {}
       try { url = decodeURIComponent(url); } catch (e) {}
 
-      // !3dLAT!4dLNG (Googleマップのピン座標)
       let m = url.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
       if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
-      // @LAT,LNG (地図中心座標)
       m = url.match(/@(-?\d+\.\d+),\s*(-?\d+\.\d+)/);
       if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
-      // ?q= / ?query= / ?ll= / ?center= / ?destination=
       m = url.match(/[?&](?:q|query|ll|center|destination|sll)=(-?\d+\.\d+),\s*(-?\d+\.\d+)/);
       if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
-      // /search/LAT,LNG
       m = url.match(/\/search\/(-?\d+\.\d+),\s*\+?(-?\d+\.\d+)/);
       if (m) return { lat: parseFloat(m[1]), lng: parseFloat(m[2]) };
+      return null;
+    }
+
+    function extractPlaceQueryFromUrl(rawUrl) {
+      let url = rawUrl || '';
+      try { url = decodeURIComponent(url); } catch (e) {}
+      const m = url.match(/\/maps\/place\/([^/?]+)/);
+      if (!m) return '';
+      return m[1].replace(/\+/g, ' ').replace(/〒?\d{3}-?\d{4}\s*/, '').trim();
+    }
+
+    async function geocodePlaceQuery(query) {
+      const resp = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=ja&q=${encodeURIComponent(query)}`);
+      const data = await resp.json();
+      if (Array.isArray(data) && data.length > 0) {
+        return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon), displayName: data[0].display_name || '' };
+      }
       return null;
     }
 
@@ -932,8 +917,7 @@
         return;
       }
       if (url.includes('maps.app.goo.gl') || url.includes('goo.gl/maps')) {
-        const gasUrl = localStorage.getItem(GAS_URL_KEY);
-        if (!gasUrl) { status.textContent = '短縮URLです。下の「GASの設定」を登録すると自動取得できます。'; status.className = 'text-[11px] text-amber-600'; return; }
+        const gasUrl = getGasUrl();
         status.textContent = '短縮URLを展開中...';
         status.className = 'text-[11px] text-slate-500';
         clearTimeout(gasExpandTimer);
@@ -949,6 +933,20 @@
                 status.textContent = '✓ 短縮URLから座標を自動取得しました！';
                 status.className = 'text-[11px] text-emerald-600 font-bold';
               } else {
+                const placeQuery = extractPlaceQueryFromUrl(data.expandedUrl);
+                if (placeQuery) {
+                  status.textContent = `住所「${placeQuery}」から座標を検索中...`;
+                  const addrInput = document.getElementById('spot-address');
+                  if (addrInput && !addrInput.value.trim()) addrInput.value = placeQuery;
+                  const geo = await geocodePlaceQuery(placeQuery);
+                  if (geo) {
+                    document.getElementById('spot-lat').value = geo.lat.toFixed(6);
+                    document.getElementById('spot-lng').value = geo.lng.toFixed(6);
+                    status.textContent = '✓ 短縮URL（住所）から座標を自動取得しました！';
+                    status.className = 'text-[11px] text-emerald-600 font-bold';
+                    return;
+                  }
+                }
                 status.textContent = `座標が見つかりませんでした。展開URL: ${data.expandedUrl.slice(0, 80)}...`;
                 status.className = 'text-[11px] text-rose-600 break-all';
               }
@@ -1024,7 +1022,7 @@
       setMapDayFilter, toggleMapTile, fitMapBounds, updateTravelersCount, handleMemoInput, openWaricaLink,
       closeModal, closeModalOnBackdrop, openTripModal, forceAppUpdate, switchTrip, joinTripByCode, openNewTripForm, createTrip,
       openEditTripForm, saveTripEdit, openAddScheduleChoiceModal, addScheduleSpot, addScheduleCustom, openScheduleDetailModal,
-      saveScheduleDetail, deleteScheduleItem, openSpotFormModal, saveGasUrl, handleGmapUrlInput, handleSpotPhotoSelect,
+      saveScheduleDetail, deleteScheduleItem, openSpotFormModal, handleGmapUrlInput, handleSpotPhotoSelect,
       saveSpot, deleteSpot, openBudgetFormModal, saveBudgetItem, deleteBudgetItem, copyToClipboard
     });
 
