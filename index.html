@@ -897,11 +897,43 @@
     }
 
     async function geocodePlaceQuery(query) {
-      const resp = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=ja&q=${encodeURIComponent(query)}`);
-      const data = await resp.json();
-      if (Array.isArray(data) && data.length > 0) {
-        return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon), displayName: data[0].display_name || '' };
+      const cleanQuery = (query || '').replace(/　/g, ' ').replace(/\s+/g, ' ').trim();
+      if (!cleanQuery) return null;
+
+      // 1. 日本国内に圧倒的に強い「国土地理院 住所検索API」（無料・APIキー不要）
+      try {
+        const gsiResp = await fetch(`https://msearch.gsi.go.jp/address-search/AddressSearch?q=${encodeURIComponent(cleanQuery)}`);
+        const gsiData = await gsiResp.json();
+        if (Array.isArray(gsiData) && gsiData.length > 0 && gsiData[0].geometry?.coordinates) {
+          // 国土地理院の座標は [経度(lng), 緯度(lat)] の順なので注意
+          const [lng, lat] = gsiData[0].geometry.coordinates;
+          return {
+            lat: parseFloat(lat),
+            lng: parseFloat(lng),
+            displayName: gsiData[0].properties?.title || cleanQuery,
+            source: '国土地理院'
+          };
+        }
+      } catch (e) {
+        console.warn('国土地理院APIエラー:', e);
       }
+
+      // 2. フォールバック：OpenStreetMap Nominatim API
+      try {
+        const resp = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=ja&q=${encodeURIComponent(cleanQuery)}`);
+        const data = await resp.json();
+        if (Array.isArray(data) && data.length > 0) {
+          return {
+            lat: parseFloat(data[0].lat),
+            lng: parseFloat(data[0].lon),
+            displayName: data[0].display_name || cleanQuery,
+            source: 'OSM'
+          };
+        }
+      } catch (e) {
+        console.warn('Nominatim APIエラー:', e);
+      }
+
       return null;
     }
 
@@ -942,7 +974,7 @@
                   if (geo) {
                     document.getElementById('spot-lat').value = geo.lat.toFixed(6);
                     document.getElementById('spot-lng').value = geo.lng.toFixed(6);
-                    status.textContent = '✓ 短縮URL（住所）から座標を自動取得しました！';
+                    status.textContent = `✓ 短縮URL（住所/${geo.source}）から座標を自動取得しました！`;
                     status.className = 'text-[11px] text-emerald-600 font-bold';
                     return;
                   }
